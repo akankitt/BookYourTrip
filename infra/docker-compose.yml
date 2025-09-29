@@ -1,0 +1,59 @@
+version: '3.8'
+services:
+  redis:
+    image: redis:7
+    ports: ['6379:6379']
+
+  api-gateway:
+    build: ../services/api-gateway
+    ports: ['5000:5000']
+    env_file: ../envs/api-gateway.env
+    depends_on: []
+
+  auth:
+    build: ../services/auth
+    ports: ['5001:5001']
+    env_file: ../envs/auth.env
+
+  provider:
+    build: ../services/provider
+    ports: ['5004:5004']
+    env_file: ../envs/provider.env
+
+  search:
+    build: ../services/search
+    ports: ['5005:5005']
+    env_file: ../envs/search.env
+
+  pricing:
+    build: ../services/pricing
+    ports: ['5010:5010']
+    env_file: ../envs/pricing.env
+
+  booking:
+    build: ../services/booking
+    ports: ['5006:5006']
+    env_file: ../envs/booking.env
+    depends_on: ['redis']
+
+  agent:
+    build: ../services/agent
+    ports: ['5020:5020']
+    env_file: ../envs/agent.env
+    depends_on: ['api-gateway']
+
+  web-buyer:
+    build: ../apps/web-buyer
+    ports: ['3000:3000']
+    env_file: ../apps/web-buyer/.env
+    command: npm run dev
+    volumes: ['../apps/web-buyer:/app']
+    depends_on: ['api-gateway']
+
+  web-provider:
+    build: ../apps/web-provider
+    ports: ['3001:3001']
+    env_file: ../apps/web-provider/.env
+    command: npm run dev
+    volumes: ['../apps/web-provider:/app']
+    depends_on: ['api-gateway']
