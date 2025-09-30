@@ -1,45 +1,67 @@
-// const proxyMap = {
-//   '/api/auth': process.env.AUTH_URL || 'http://auth:5001',
-//   '/api/provider': process.env.PROVIDER_URL || 'http://provider:5004',
-//   '/api/search': process.env.SEARCH_URL || 'http://search:5005',
-//   '/api/booking': process.env.BOOKING_URL || 'http://booking:5006',
-//   '/api/pricing': process.env.PRICING_URL || 'http://pricing:5010',
-//   '/api/agent': process.env.AGENT_URL || 'http://agent:5020'
-// };
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-require('dotenv').config({ path: __dirname + '/../../envs/api-gateway.env' });
-const express = require('express');
-const { createProxyMiddleware } = require('http-proxy-middleware');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '../../envs/api-gateway.env') });
+
+import express, { json } from 'express';
+import { createProxyMiddleware, responseInterceptor } from 'http-proxy-middleware';
+import cors from 'cors';
+import rateLimit from 'express-rate-limit';
+import morgan from 'morgan';
 
 const app = express();
-app.use(express.json());
 
-const proxyMap = {
-  '/api/auth': process.env.AUTH_URL || 'http://localhost:5001',
-  // '/api/provider': process.env.PROVIDER_URL || 'http://localhost:5004',
+// --- Core Middlewares ---
+app.use(cors({
+    origin: 'http://localhost:3000', // Or your specific front-end origin
+    credentials: true
+}));
+app.use(morgan('dev'));
+
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: 'Too many requests from this IP, please try again after 15 minutes'
+});
+app.use(limiter);
+
+// --- Proxy Configuration ---
+const serviceTargets = {
+    // '/api/auth': process.env.AUTH_URL || 'http://localhost:5001',
+    // '/api/provider': process.env.PROVIDER_URL || 'http://localhost:5004',
+    '/api/auth': 'http://localhost:5001',
     '/api/provider': 'http://localhost:5004',
-  '/api/search': process.env.SEARCH_URL || 'http://localhost:5005',
-  '/api/booking': process.env.BOOKING_URL || 'http://localhost:5006',
-  '/api/pricing': process.env.PRICING_URL || 'http://localhost:5010',
-  '/api/agent': process.env.AGENT_URL || 'http://localhost:5020'
 };
 
-for (const prefix in proxyMap) {
-  app.use(
-    prefix,
-    createProxyMiddleware({
-      target: proxyMap[prefix],
-      changeOrigin: true,
-      pathRewrite: {
-        [`^${prefix}`]: '',
-      },
-    })
-  );
+// --- Dynamic Proxy Setup ---
+for (const prefix in serviceTargets) {
+    const target = serviceTargets[prefix];
+    app.use(prefix, createProxyMiddleware({
+        target: target,
+        changeOrigin: true,
+        pathRewrite: {
+            [`^${prefix}`]: '',
+        },
+        on: {
+            proxyReq: (proxyReq, req, res) => {
+                console.log(`[Gateway] Routing request for ${req.method} ${req.originalUrl} to ${target}${proxyReq.path}`);
+            },
+            proxyRes: (proxyRes, req, res) => {
+                console.log(`[Gateway] Received response from ${target}${req.originalUrl} - Status: ${proxyRes.statusCode}`);
+            }
+        },
+        logLevel: 'debug'
+    }));
 }
 
-app.get('/health', (req, res) => res.json({ ok: true }));
+// --- Health Check & Server ---
+app.get('/health', (req, res) => res.status(200).json({ status: 'UP', message: 'Gateway is healthy' }));
 
-app.listen(process.env.PORT || 5000, () =>
-  console.log('Gateway running on port', process.env.PORT || 5000)
-);
-
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`API Gateway running on port ${PORT}`));
