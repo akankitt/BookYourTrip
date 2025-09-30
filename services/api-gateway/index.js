@@ -17,14 +17,14 @@ const app = express();
 
 // --- Core Middlewares ---
 app.use(cors({
-    origin: 'http://localhost:3000', // Or your specific front-end origin
+    origin: 'http://localhost:5173', // Or your specific front-end origin
     credentials: true
 }));
 app.use(morgan('dev'));
 
 const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 100,
+    max: 100000000000, //change to 100 for prod
     standardHeaders: true,
     legacyHeaders: false,
     message: 'Too many requests from this IP, please try again after 15 minutes'
