@@ -1,6 +1,7 @@
 import './App.css';
 import { useAuth } from './context/AuthContext';
 import { Auth } from './components/auth/Auth';
+import { HomePage } from './pages/HomePage';
 
 function App() {
   const { user, isLoading } = useAuth();
@@ -11,7 +12,7 @@ function App() {
 
   return (
     <div className="App">
-      {user ? <p>Yohooooo</p> : <Auth />}
+      {user ? <HomePage /> : <Auth />}
     </div>
   );
 }
