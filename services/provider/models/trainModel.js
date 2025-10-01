@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
 const Station = require('./stationModel.js');
-// const Schedule = require('./scheduleModel.js'); // 1. REMOVE this line. It's the source of the problem.
 const { Schema } = mongoose;
 
 const stopSchema = new Schema({
@@ -56,5 +55,7 @@ trainSchema.pre('deleteOne', { document: true, query: false }, async function (n
   }
 });
 
-module.exports = mongoose.model('Train', trainSchema);
 
+trainSchema.index({ 'stops.code': 1 });
+
+module.exports = mongoose.model('Train', trainSchema);
