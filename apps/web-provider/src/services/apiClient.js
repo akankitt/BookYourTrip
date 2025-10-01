@@ -1,16 +1,18 @@
 import axios from 'axios';
 
+// 1. --- INSTANCE CREATION ---
+// Create a new Axios instance with a custom, centralized configuration.
 export const apiClient = axios.create({
-    baseURL: import.meta.env.VITE_API_GATEWAY_URL,
-    withCredentials: true,
-    // This explicitly tells Axios to add the correct header to all requests
+    baseURL: import.meta.env.VITE_API_GATEWAY_URL, // The single entry point for all API calls
+    withCredentials: true, // Crucial for automatically sending the httpOnly refresh token cookie
     headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json' // Ensures all POST/PUT requests are sent as JSON
     }
 });
 
 
 // 2. --- TOKEN MANAGEMENT ---
+// Simple in-memory storage for the short-lived access token.
 let accessToken = null;
 
 const setAccessToken = (token) => {
@@ -21,8 +23,14 @@ export const getAccessToken = () => accessToken;
 
 
 // 3. --- AXIOS INTERCEPTORS ---
+// Interceptors are powerful functions that Axios calls for every request or response.
+// They are the perfect place to manage authentication logic centrally.
+
+// --- Request Interceptor ---
+// This function runs automatically BEFORE every request is sent.
 apiClient.interceptors.request.use(
     (config) => {
+        // If we have an access token in memory, attach it to the Authorization header.
         if (accessToken) {
             config.headers['Authorization'] = `Bearer ${accessToken}`;
         }
@@ -31,50 +39,84 @@ apiClient.interceptors.request.use(
     (error) => Promise.reject(error)
 );
 
+// --- Response Interceptor ---
+// This function runs automatically AFTER a response is received.
 apiClient.interceptors.response.use(
+    // If the response is successful (e.g., status 200), just pass it through.
     (response) => response,
+
+    // If the response has an error, this is where the magic happens.
     async (error) => {
         const originalRequest = error.config;
         
-        if (originalRequest.url === '/api/auth/refresh') {
-            console.error("Refresh token is invalid or expired. Logging out.");
-            return Promise.reject(error);
+        // --- A) Handle Validation Errors (from express-validator) ---
+        if (error.response?.status === 400 && error.response.data?.errors) {
+            // Transform the array of errors from the backend into a more usable object.
+            const validationErrors = error.response.data.errors.reduce((acc, currentError) => {
+                acc[currentError.path] = currentError.msg; // e.g., { password: 'Password is too short' }
+                return acc;
+            }, {});
+            // Reject with a special object so our components know it's a validation error.
+            return Promise.reject({ isValidationError: true, errors: validationErrors });
         }
 
-        if (error.response.status === 401 && !originalRequest._retry) {
-            originalRequest._retry = true;
+        // --- B) Handle Automatic Token Refresh for Expired Sessions ---
+        // The condition checks four things:
+        // 1. Is the error a 401 Unauthorized?
+        // 2. Have we NOT already retried this request?
+        // 3. Was the failed request NOT the login endpoint itself? (Crucial fix for login errors)
+        // 4. Was the failed request NOT the refresh endpoint itself? (Crucial fix for infinite loops)
+        if (
+            error.response?.status === 401 && 
+            !originalRequest._retry && 
+            originalRequest.url !== '/api/auth/login' && 
+            originalRequest.url !== '/api/auth/refresh'
+        ) {
+            originalRequest._retry = true; // Mark this request as having been retried.
             try {
+                console.log('Access token expired. Attempting to refresh...');
                 const { data } = await apiClient.post('/api/auth/refresh');
+                
+                // If refresh is successful, update the token and retry the original request.
                 setAccessToken(data.accessToken);
                 apiClient.defaults.headers.common['Authorization'] = `Bearer ${data.accessToken}`;
-                originalRequest.headers['Authorization'] = `Bearer ${data.accessToken}`;
+                
+                console.log('Token refreshed successfully. Retrying original request...');
                 return apiClient(originalRequest);
+                
             } catch (refreshError) {
-                console.error("Session expired. Please log in again.");
+                console.error("Session has fully expired. Please log in again.");
                 setAccessToken(null);
+                // The refresh attempt failed, so we must reject to prevent further action.
                 return Promise.reject(refreshError);
             }
         }
+
+        // --- C) For all other errors, just pass them along ---
+        // This includes the "Invalid credentials" error from the login page.
         return Promise.reject(error);
     }
 );
 
 
-// 4. --- API SERVICE FUNCTIONS---
+// 4. --- API SERVICE FUNCTIONS ---
+// These are the clean, async functions that your React components will call.
 
+// --- Auth Service ---
 export const signup = async (name, email, password, role) => {
     const { data } = await apiClient.post('/api/auth/signup', { name, email, password, role });
-    return data; // Returns { id, message }
+    return data;
 };
+
 export const login = async (email, password) => {
     const { data } = await apiClient.post('/api/auth/login', { email, password });
-    setAccessToken(data.accessToken);
+    setAccessToken(data.accessToken); // Save the initial access token on successful login
     return data;
 };
 
 export const logout = async () => {
     await apiClient.post('/api/auth/logout');
-    setAccessToken(null);
+    setAccessToken(null); // Clear the access token from memory on logout
 };
 
 export const getMe = async () => {
@@ -82,6 +124,7 @@ export const getMe = async () => {
     return data;
 };
 
+// --- Provider Service (Trains) ---
 export const createTrain = async (trainData) => {
     const { data } = await apiClient.post('/api/provider/trains', trainData);
     return data;
@@ -102,6 +145,7 @@ export const deleteTrain = async (trainId) => {
     return data;
 };
 
+// --- Provider Service (Schedules) ---
 export const createSchedule = async (scheduleData) => {
     const { data } = await apiClient.post('/api/provider/schedules', scheduleData);
     return data;

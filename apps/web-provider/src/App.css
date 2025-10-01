@@ -295,3 +295,12 @@ button:disabled {
 
 .status-active { color: green; font-weight: bold; }
 .status-cancelled { color: red; font-weight: bold; }
+
+/* Add this style to your App.css */
+
+.field-error {
+  color: #dc3545; /* A standard error red color */
+  font-size: 13px;
+  margin-top: 5px;
+  font-weight: 500;
+}

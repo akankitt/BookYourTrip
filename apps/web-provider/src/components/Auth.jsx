@@ -6,8 +6,11 @@ export const Auth = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(null);
+  
+  // --- STATE CHANGE: Error is now an object ---
+  const [errors, setErrors] = useState({}); 
   const [successMessage, setSuccessMessage] = useState('');
+  const [generalError, setGeneralError] = useState(''); // For non-field errors
   const [isLoading, setIsLoading] = useState(false);
 
   const { signup, login } = useAuth();
@@ -16,20 +19,27 @@ export const Auth = () => {
     setName('');
     setEmail('');
     setPassword('');
-    setError(null);
+    setErrors({});
+    setGeneralError('');
   };
 
   const handleSignup = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    setError(null);
+    setErrors({});
+    setGeneralError('');
     try {
       await signup(name, email, password, 'provider');
       setSuccessMessage('Signup successful! Please log in.');
       setAuthMode('login');
       clearForm();
     } catch (err) {
-      setError(err.response?.data?.error || 'Signup failed.');
+      // The apiClient now sends us a structured error object
+      if (err.isValidationError) {
+        setErrors(err.errors);
+      } else {
+        setGeneralError(err.response?.data?.error || 'Signup failed.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -38,34 +48,40 @@ export const Auth = () => {
   const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    setError(null);
+    setErrors({});
+    setGeneralError('');
     try {
       await login(email, password);
-      // The parent component will handle the view change
     } catch (err) {
-      setError(err.response?.data?.error || 'Login failed.');
+      if (err.isValidationError) {
+        setErrors(err.errors);
+      } else {
+        setGeneralError(err.response?.data?.error || 'Login failed.');
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
+  // --- JSX with inline error rendering ---
   if (authMode === 'login') {
     return (
       <div>
         <h1>Provider Login</h1>
         {successMessage && <p className="message success">{successMessage}</p>}
         <form className="form-container" onSubmit={handleLogin}>
-          {/* Login form inputs */}
           <div className="form-group">
             <label>Email</label>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            {errors.email && <p className="field-error">{errors.email}</p>}
           </div>
           <div className="form-group">
             <label>Password</label>
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            {errors.password && <p className="field-error">{errors.password}</p>}
           </div>
           <button type="submit" disabled={isLoading}>{isLoading ? '...' : 'Login'}</button>
-          {error && <p className="message error">{error}</p>}
+          {generalError && <p className="message error">{generalError}</p>}
         </form>
         <div className="auth-toggle">
           <button onClick={() => { setAuthMode('signup'); clearForm(); }}>Don't have an account? Sign Up</button>
@@ -78,21 +94,23 @@ export const Auth = () => {
     <div>
       <h1>Provider Signup</h1>
       <form className="form-container" onSubmit={handleSignup}>
-        {/* Signup form inputs */}
         <div className="form-group">
           <label>Full Name</label>
           <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+          {errors.name && <p className="field-error">{errors.name}</p>}
         </div>
         <div className="form-group">
           <label>Email</label>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          {errors.email && <p className="field-error">{errors.email}</p>}
         </div>
         <div className="form-group">
           <label>Password</label>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          {errors.password && <p className="field-error">{errors.password}</p>}
         </div>
         <button type="submit" disabled={isLoading}>{isLoading ? '...' : 'Sign Up'}</button>
-        {error && <p className="message error">{error}</p>}
+        {generalError && <p className="message error">{generalError}</p>}
       </form>
       <div className="auth-toggle">
         <button onClick={() => { setAuthMode('login'); clearForm(); }}>Already have an account? Login</button>
