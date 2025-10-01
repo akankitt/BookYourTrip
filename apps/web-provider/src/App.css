@@ -304,3 +304,8 @@ button:disabled {
   margin-top: 5px;
   font-weight: 500;
 }
+
+.form-group-row {
+  display: flex;
+  gap: 20px;
+}

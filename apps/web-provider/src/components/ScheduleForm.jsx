@@ -6,8 +6,8 @@ export const ScheduleForm = ({ train, editingSchedule, onSave, onClose }) => {
   const [legs, setLegs] = useState([]);
 
   useEffect(() => {
-    // This logic remains the same, but the objects we create are simpler.
     if (editingSchedule) {
+      // EDIT MODE: Populate form from existing schedule data
       setDate(new Date(editingSchedule.date).toISOString().split('T')[0]);
       setStatus(editingSchedule.status);
       const displayLegs = editingSchedule.legs.map((leg) => ({
@@ -18,24 +18,21 @@ export const ScheduleForm = ({ train, editingSchedule, onSave, onClose }) => {
           }
       }));
       setLegs(displayLegs);
-
     } else if (train) {
+      // CREATE MODE: Generate form structure from train data
       const initialLegs = [];
       for (let i = 0; i < train.stops.length - 1; i++) {
         const startStop = train.stops[i];
         const endStop = train.stops[i + 1];
-
         const initialDetailsByCoach = train.coaches.map(coach => ({
           coachId: coach.coachId,
           seatsLeft: coach.totalSeats,
           totalSeats: coach.totalSeats,
           price: ''
         }));
-
         initialLegs.push({
           startStationIndex: startStop.index,
           endStationIndex: endStop.index,
-          // --- CHANGE: durationMinutes is no longer initialized. ---
           detailsByCoach: initialDetailsByCoach,
           _display: { startCode: startStop.code, endCode: endStop.code }
         });
@@ -44,11 +41,7 @@ export const ScheduleForm = ({ train, editingSchedule, onSave, onClose }) => {
     }
   }, [train, editingSchedule]);
 
-  // --- CHANGE: The handler for duration is removed. ---
-  // const handleLegDurationChange = ... (This function is now deleted)
-  
   const handleDetailChange = (legIndex, coachIndex, event) => {
-    // This function is unchanged.
     const { name, value } = event.target;
     const newLegs = [...legs];
     newLegs[legIndex].detailsByCoach[coachIndex] = { ...newLegs[legIndex].detailsByCoach[coachIndex], [name]: value };
@@ -59,12 +52,11 @@ export const ScheduleForm = ({ train, editingSchedule, onSave, onClose }) => {
     e.preventDefault();
     const scheduleData = {
       trainId: train._id,
-      date: new Date(date).toISOString(),
+      date: new Date(date).toISOString(), // This line was causing the error
       status: status,
-      legs: legs.map(leg => ({ // Create the clean data object for submission
+      legs: legs.map(leg => ({
           startStationIndex: leg.startStationIndex,
           endStationIndex: leg.endStationIndex,
-          // --- CHANGE: durationMinutes is no longer part of the payload. ---
           detailsByCoach: leg.detailsByCoach.map(detail => ({
               coachId: detail.coachId,
               price: parseFloat(detail.price),
@@ -79,17 +71,38 @@ export const ScheduleForm = ({ train, editingSchedule, onSave, onClose }) => {
   return (
     <div className="modal-backdrop">
       <div className="modal-content">
-        <h2>{editingSchedule ? 'Edit Schedule' : `Create Schedule for ${train.name}`}</h2>
+        <h2>{editingSchedule ? `Edit Schedule for ${train.name}` : `Create Schedule for ${train.name}`}</h2>
         <form onSubmit={handleSubmit} className="schedule-form">
-          {/* ... (date and status inputs are the same) ... */}
+          
+          {/* --- THIS IS THE MISSING PART THAT HAS BEEN RESTORED --- */}
+          <div className="form-group-row">
+            <div className="form-group">
+              <label htmlFor="schedule-date">Schedule Date</label>
+              <input 
+                id="schedule-date" 
+                type="date" 
+                value={date} 
+                onChange={(e) => setDate(e.target.value)} 
+                required 
+              />
+            </div>
+            {editingSchedule && (
+              <div className="form-group">
+                <label htmlFor="schedule-status">Status</label>
+                <select id="schedule-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <option value="active">Active</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+            )}
+          </div>
           <hr />
+          {/* --- END OF RESTORED PART --- */}
+
           <h3>Journey Legs</h3>
           {legs.map((leg, legIndex) => (
             <div key={legIndex} className="leg-section">
               <h4>Leg {legIndex + 1}: {leg._display.startCode} → {leg._display.endCode}</h4>
-              
-              {/* --- CHANGE: The duration input field is now removed. --- */}
-
               <h5>Coach Details</h5>
               {leg.detailsByCoach.map((coach, coachIndex) => (
                 <div key={coachIndex} className="coach-detail-item">
