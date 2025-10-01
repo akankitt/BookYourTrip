@@ -16,7 +16,16 @@ import validateAndPassUserInfo from './middlewares/jwt-validator.js';
 const app = express();
 
 
-app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
+// app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
+const allowedOrigins = [
+    'http://localhost:5173', // web-provider
+    'http://localhost:3000'  // web-buyer
+];
+
+app.use(cors({ 
+    origin: allowedOrigins,
+    credentials: true 
+}));
 app.use(morgan('dev'));
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false });
 app.use(limiter);

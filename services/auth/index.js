@@ -9,7 +9,15 @@ const authRoutes = require('./routes/authRoutes.js');
 const app = express();
 
 // --- Core Middlewares ---
-app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
+const allowedOrigins = [
+    'http://localhost:5173', // web-provider
+    'http://localhost:3000'  // web-buyer
+];
+
+app.use(cors({ 
+    origin: allowedOrigins,
+    credentials: true 
+}));
 app.use(express.json());
 app.use(cookieParser());
 
