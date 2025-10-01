@@ -1,32 +1,16 @@
 const express = require('express');
 const router = express.Router();
-
-// Corrected imports to ensure all variables are defined functions
-const {
-  createTrain,
-  getMyTrains,
-  getTrainById,
-  updateTrain,
-  deleteTrain
-} = require('../controllers/trainController.js');
-
-const { verifyProvider } = require('../middlewares/authMiddleware.js');
+const { createTrain, getMyTrains, getTrainById, updateTrain, deleteTrain } = require('../controllers/trainController.js');
 const { handleValidationErrors } = require('../middlewares/validationMiddleware.js');
+const { validateTrainCreation, validateTrainUpdate, validateMongoIdInParams } = require('../validators/trainValidators.js');
 
-const {
-  validateTrainCreation,
-  validateTrainUpdate,
-  validateMongoIdInParams
-} = require('../validators/trainValidators.js');
+// No more router.use(verifyProvider)!
 
-
-router.use(verifyProvider);
-
-router.route('/')
+router.route('/trains') // Changed path to be explicit
     .post(validateTrainCreation, handleValidationErrors, createTrain)
     .get(getMyTrains);
 
-router.route('/:id')
+router.route('/trains/:id')
     .get(validateMongoIdInParams, handleValidationErrors, getTrainById)
     .put(validateTrainUpdate, handleValidationErrors, updateTrain)
     .delete(validateMongoIdInParams, handleValidationErrors, deleteTrain);

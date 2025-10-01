@@ -1,27 +1,30 @@
-// auth-service/index.js
 require('dotenv').config({ path: __dirname + '/../../envs/auth.env' });
 const express = require('express');
-const cookieParser = require('cookie-parser'); // 1. IMPORT cookie-parser
+const cookieParser = require('cookie-parser');
 const cors = require('cors');
+const verifyInternalRequest = require('./middlewares/verifyInternalRequest.js');
 const connectDB = require('./config/db.js');
 const authRoutes = require('./routes/authRoutes.js');
 
 const app = express();
 
 // --- Core Middlewares ---
+app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
 app.use(express.json());
-app.use(cookieParser()); // 2. USE the cookie-parser middleware HERE
-
-app.use(cors({
-    origin: 'http://localhost:5173', // Your React app's URL
-    credentials: true
-}));
+app.use(cookieParser());
 
 // --- Database Connection ---
 connectDB();
 
-// --- Routes ---
-app.use('/', authRoutes);
+// --- Primary Security Layer ---
+// Apply the internal request verification to ALL routes that are handled by the authRoutes router.
+// This is much cleaner than listing them all out.
+app.use('/', verifyInternalRequest, authRoutes);
+
+// --- Standalone Health Check ---
+// The health check should NOT have the internal security middleware.
+// We define it separately so it can be accessed by monitoring tools.
+app.get('/health', (req, res) => res.status(200).json({ status: 'UP' }));
 
 // --- Server ---
 const PORT = process.env.PORT || 5001;

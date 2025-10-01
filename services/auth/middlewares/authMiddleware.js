@@ -1,20 +1,17 @@
-const jwt = require('jsonwebtoken');
-
+// This middleware now just reads the trusted header from the gateway
 const protect = (req, res, next) => {
-  const authHeader = req.headers.authorization;
+  const userInfoHeader = req.headers['x-user-info'];
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Not authorized, no token provided.' });
+  if (!userInfoHeader) {
+    return res.status(401).json({ error: 'Not authorized, no user info provided by gateway.' });
   }
 
-  const token = authHeader.split(' ')[1];
-
   try {
-    const payload = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
-    req.user = { userId: payload.userId, role: payload.role };
+    const userInfo = JSON.parse(userInfoHeader);
+    req.user = { userId: userInfo.userId, role: userInfo.role };
     next();
   } catch (error) {
-    return res.status(401).json({ error: 'Not authorized, token failed.' });
+    return res.status(401).json({ error: 'Not authorized, user info header is malformed.' });
   }
 };
 
