@@ -34,8 +34,6 @@ const signup = async (req, res) => {
 };
 
 const login = async (req, res) => {
-    console.log('Login attempt with raw body:', req.body); // Keep this for now
-
     const email = req.body.email ? req.body.email.trim() : undefined;
     const password = req.body.password; // Passwords can intentionally have spaces, but we trim the email.
 
@@ -59,8 +57,6 @@ const login = async (req, res) => {
             return res.status(401).json({ error: 'Invalid credentials.' });
         }
 
-        // If we get here, login is successful
-        console.log(`Login successful for user ${email}`);
         const { accessToken, refreshToken } = generateTokens(user);
 
         user.refreshTokens.push(refreshToken);

@@ -35,8 +35,10 @@ app.use(limiter);
 const serviceTargets = {
     // '/api/auth': process.env.AUTH_URL || 'http://localhost:5001',
     // '/api/provider': process.env.PROVIDER_URL || 'http://localhost:5004',
+    // '/api/pricing': process.env.PRICING_URL || 'http://localhost:5010',
     '/api/auth': 'http://localhost:5001',
     '/api/provider': 'http://localhost:5004',
+    '/api/pricing': 'http://localhost:5010',
 };
 
 // --- Dynamic Proxy Setup ---

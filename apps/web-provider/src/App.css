@@ -222,3 +222,76 @@ button:disabled {
   gap: 10px;
   margin-top: 20px;
 }
+
+.schedule-button {
+  background-color: #28a745;
+}
+.schedule-button:hover {
+  background-color: #218838;
+}
+
+.schedule-form h3, .schedule-form h4, .schedule-form h5 {
+  margin-top: 20px;
+  margin-bottom: 10px;
+}
+
+.leg-section {
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  padding: 15px;
+  margin-bottom: 20px;
+  background-color: #f9f9f9;
+}
+
+.coach-detail-item {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+  padding-left: 15px;
+}
+
+
+.main-content {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.view-schedules-button {
+  background-color: #17a2b8;
+}
+.view-schedules-button:hover {
+  background-color: #138496;
+}
+
+.schedule-list-container {
+  margin-top: 20px;
+  padding: 20px;
+  background-color: #e9ecef;
+  border-radius: 8px;
+}
+
+.schedule-list {
+  list-style: none;
+  padding: 0;
+}
+
+.schedule-list li {
+  background-color: #fff;
+  padding: 10px 15px;
+  border-radius: 4px;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.schedule-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.status-active { color: green; font-weight: bold; }
+.status-cancelled { color: red; font-weight: bold; }

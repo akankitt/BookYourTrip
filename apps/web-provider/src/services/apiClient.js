@@ -1,6 +1,5 @@
 import axios from 'axios';
 
-// 1. --- INSTANCE CREATION (THE FIX IS HERE) ---
 export const apiClient = axios.create({
     baseURL: import.meta.env.VITE_API_GATEWAY_URL,
     withCredentials: true,
@@ -100,5 +99,25 @@ export const updateTrain = async (trainId, updateData) => {
 
 export const deleteTrain = async (trainId) => {
     const { data } = await apiClient.delete(`/api/provider/trains/${trainId}`);
+    return data;
+};
+
+export const createSchedule = async (scheduleData) => {
+    const { data } = await apiClient.post('/api/provider/schedules', scheduleData);
+    return data;
+};
+
+export const getSchedulesForTrain = async (trainId) => {
+    const { data } = await apiClient.get(`/api/provider/schedules/train/${trainId}`);
+    return data;
+};
+
+export const updateSchedule = async (scheduleId, scheduleData) => {
+    const { data } = await apiClient.put(`/api/provider/schedules/${scheduleId}`, scheduleData);
+    return data;
+};
+
+export const deleteSchedule = async (scheduleId) => {
+    const { data } = await apiClient.delete(`/api/provider/schedules/${scheduleId}`);
     return data;
 };
