@@ -1,0 +1,15 @@
+.list { width: 100%; max-width: 800px; margin: auto; }
+.card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: white;
+  padding: 1rem 1.5rem;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  margin-bottom: 1rem;
+}
+.trainInfo h3 { margin: 0 0 0.25rem 0; }
+.trainInfo p { margin: 0; color: #555; }
+.bookingAction { text-align: right; }
+.price { font-weight: bold; font-size: 1.1rem; margin: 0 0 0.5rem 0; }

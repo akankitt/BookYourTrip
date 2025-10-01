@@ -38,6 +38,7 @@ const serviceTargets = {
     // '/api/provider': process.env.PROVIDER_URL || 'http://localhost:5004',
     '/api/auth': 'http://localhost:5001',
     '/api/provider': 'http://localhost:5004',
+    '/api/search': 'https://localhost:5005',
 };
 
 for (const prefix in serviceTargets) {

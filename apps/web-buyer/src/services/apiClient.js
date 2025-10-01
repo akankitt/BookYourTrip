@@ -97,39 +97,75 @@ export const getMe = async () => {
 };
 
 
-// --- BUYER-SPECIFIC FUNCTIONS ---
+// // --- BUYER-SPECIFIC FUNCTIONS ---
+
+// /**
+//  * Searches for available trains based on query parameters.
+//  * @param {object} searchParams - { from: string, to: string, date: string }
+//  */
+// export const searchForTrains = async (searchParams) => {
+//     const { data } = await apiClient.get('/api/search', { params: searchParams });
+//     return data; // Expected to return an array of train objects
+// };
+
+// /**
+//  * Creates a new booking for a user.
+//  * @param {object} bookingDetails - { trainId: string, passengers: array, seatNumbers: array }
+//  */
+// export const createBooking = async (bookingDetails) => {
+//     const { data } = await apiClient.post('/api/booking', bookingDetails);
+//     return data; // Expected to return the newly created booking object
+// };
+
+// /**
+//  * Fetches all bookings for the currently authenticated user.
+//  */
+// export const getUserBookings = async () => {
+//     const { data } = await apiClient.get('/api/user/bookings');
+//     return data; // Expected to return an array of the user's bookings
+// };
+
+// /**
+//  * Cancels a specific booking by its ID.
+//  * @param {string} bookingId - The ID of the booking to cancel.
+//  */
+// export const cancelBooking = async (bookingId) => {
+//     const { data } = await apiClient.delete(`/api/booking/${bookingId}`);
+//     return data; // Expected to return a confirmation message
+// };
+
+// --- SEARCH/SCHEDULE FUNCTIONS ---
 
 /**
- * Searches for available trains based on query parameters.
- * @param {object} searchParams - { from: string, to: string, date: string }
+ * Searches for available train schedules based on criteria.
+ * NOTE: This assumes an endpoint exists on your API gateway.
+ * @param {object} searchParams - { from, to, date }
+ * @returns {Promise<Array>} - A list of available schedule objects.
  */
-export const searchForTrains = async (searchParams) => {
+export const searchSchedules = async (searchParams) => {
+    // The endpoint might be /api/search or /api/schedules. Adjust as needed.
     const { data } = await apiClient.get('/api/search', { params: searchParams });
-    return data; // Expected to return an array of train objects
+    return data;
+};
+
+// --- BOOKING FUNCTIONS (These are the same as before) ---
+
+/**
+ * Creates a temporary seat reservation (hold).
+ * @param {object} reservationData - { scheduleId, userId, fromIndex, toIndex, coachId, seatsBooked }
+ * @returns {Promise<object>} - { reservationId, expiresAt, totalAmount }
+ */
+export const reserveTickets = async (reservationData) => {
+    const { data } = await apiClient.post('/api/booking/reserve', reservationData);
+    return data;
 };
 
 /**
- * Creates a new booking for a user.
- * @param {object} bookingDetails - { trainId: string, passengers: array, seatNumbers: array }
+ * Confirms a booking using a reservation ID.
+ * @param {string} reservationId - The ID received from the reserveTickets call.
+ * @returns {Promise<object>} - { bookingId, bookingRef, message }
  */
-export const createBooking = async (bookingDetails) => {
-    const { data } = await apiClient.post('/api/booking', bookingDetails);
-    return data; // Expected to return the newly created booking object
-};
-
-/**
- * Fetches all bookings for the currently authenticated user.
- */
-export const getUserBookings = async () => {
-    const { data } = await apiClient.get('/api/user/bookings');
-    return data; // Expected to return an array of the user's bookings
-};
-
-/**
- * Cancels a specific booking by its ID.
- * @param {string} bookingId - The ID of the booking to cancel.
- */
-export const cancelBooking = async (bookingId) => {
-    const { data } = await apiClient.delete(`/api/booking/${bookingId}`);
-    return data; // Expected to return a confirmation message
+export const confirmBooking = async (reservationId) => {
+    const { data } = await apiClient.post('/api/booking/confirm', { reservationId });
+    return data;
 };
