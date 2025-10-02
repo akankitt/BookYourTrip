@@ -133,13 +133,6 @@ exports.findJourneys = async (req, res) => {
                 });
             }
         }
-        
-        // --- NEW: DYNAMIC SORTING LOGIC ---
-        const getMinPrice = (train) => {
-            if (!train.coaches || train.coaches.length === 0) return Infinity;
-            const prices = train.coaches.map(c => c.price).filter(p => p !== null);
-            return prices.length > 0 ? Math.min(...prices) : Infinity;
-        };
 
         for (const date in resultsByDate) {
             resultsByDate[date].sort((a, b) => {
@@ -150,11 +143,6 @@ exports.findJourneys = async (req, res) => {
                         break;
                     case 'duration':
                         comparison = a.journeyDuration - b.journeyDuration;
-                        break;
-                    case 'price':
-                        const priceA = getMinPrice(a);
-                        const priceB = getMinPrice(b);
-                        comparison = priceA - priceB;
                         break;
                     case 'departure':
                     default:

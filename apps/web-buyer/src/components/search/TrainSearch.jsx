@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { searchForTrains } from '../../services/apiClient';
 import './TrainSearch.css';
 
@@ -8,50 +8,44 @@ export const TrainSearch = () => {
   const [to, setTo] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
 
-  // --- NEW: State for search filters ---
-  const [dateRange, setDateRange] = useState('0'); // Corresponds to <select> value
+  // State for filters
+  const [dateRange, setDateRange] = useState('0');
   const [acOnly, setAcOnly] = useState(false);
   const [availableOnly, setAvailableOnly] = useState(false);
 
-  // --- NEW: State for sorting controls ---
-  const [sortBy, setSortBy] = useState('departure'); // 'departure' is the default
-  const [sortOrder, setSortOrder] = useState('asc'); // 'asc' is the default
+  // State for sorting controls
+  const [sortBy, setSortBy] = useState('departure');
+  const [sortOrder, setSortOrder] = useState('asc');
 
   // State for API response and UI
   const [resultsByDate, setResultsByDate] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  // State to track the currently expanded train details
+  const [expandedTrainId, setExpandedTrainId] = useState(null);
+
   const handleSearch = async (e) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
     setResultsByDate(null);
+    setExpandedTrainId(null); // Collapse any open details on new search
 
     try {
-      // --- UPDATED: Build search params including the new filters ---
       const searchParams = {
         from: from.trim().toUpperCase(),
         to: to.trim().toUpperCase(),
-        date: date,
+        date,
+        dateRange,
+        acOnly: acOnly ? 'true' : undefined,
+        availableOnly: availableOnly ? 'true' : undefined,
+        sortBy,
+        sortOrder,
       };
-
-      // Conditionally add filter params if they are selected/set by the user
-      if (dateRange !== '0') {
-        searchParams.dateRange = dateRange;
-      }
-      if (acOnly) {
-        searchParams.acOnly = 'true';
-      }
-      if (availableOnly) {
-        searchParams.availableOnly = 'true';
-      }
-
-      searchParams.sortBy = sortBy;
-      searchParams.sortOrder = sortOrder;
-
+      
       const response = await searchForTrains(searchParams);
-
+      
       if (response.success && Object.keys(response.resultsByDate).length > 0) {
         setResultsByDate(response.resultsByDate);
       } else {
@@ -64,113 +58,122 @@ export const TrainSearch = () => {
     }
   };
 
-  const handleBookTrain = (train) => {
-    console.log("Booking initiated for schedule:", train.scheduleId);
-    // Future booking logic will go here.
+  // Handler to toggle the expanded view for a train
+  const handleToggleDetails = (scheduleId) => {
+    // If the clicked row is already open, close it. Otherwise, open the new one.
+    setExpandedTrainId(currentId => (currentId === scheduleId ? null : scheduleId));
+  };
+
+  // Placeholder for the final booking action from the coach list
+  const handleFinalBook = (train, coach) => {
+    console.log("Final booking for:", {
+      train: train.trainName,
+      scheduleId: train.scheduleId,
+      coachType: coach.type,
+      price: coach.price
+    });
+    alert(`Booking process for ${coach.type} started!`);
   };
 
   return (
     <div className="train-search-container">
       <h3>Search for Trains</h3>
-        <form onSubmit={handleSearch} className="search-form">
-          {/* Wrap main inputs in their own div */}
-          <div className="main-search-inputs">
-            <div className="form-group">
-              <label>From</label>
-              <input
-                type="text"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                placeholder="Station Code (e.g., CNB)"
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>To</label>
-              <input
-                type="text"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                placeholder="Station Code (e.g., NDLS)"
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Date</label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                required
-              />
-            </div>
+      <form onSubmit={handleSearch} className="search-form">
+        <div className="main-search-inputs">
+          <div className="form-group">
+            <label>From</label>
+            <input
+              type="text"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              placeholder="Station Code (e.g., CNB)"
+              required
+            />
           </div>
-
-          {/* Filter options are in their own div */}
-          <div className="filter-options">
-            <div className="form-group">
-              <label>Date Range</label>
-              <select value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
-                <option value="0">On selected date only</option>
-                <option value="1">± 1 day</option>
-                <option value="2">± 2 days</option>
-                <option value="3">± 3 days</option>
-              </select>
-            </div>
-            <div className="checkbox-group">
-              <input
-                type="checkbox"
-                id="acOnly"
-                checked={acOnly}
-                onChange={(e) => setAcOnly(e.target.checked)}
-              />
-              <label htmlFor="acOnly">AC Coaches Only</label>
-            </div>
-            <div className="checkbox-group">
-              <input
-                type="checkbox"
-                id="availableOnly"
-                checked={availableOnly}
-                onChange={(e) => setAvailableOnly(e.target.checked)}
-              />
-              <label htmlFor="availableOnly">Show Available Only</label>
-            </div>
+          <div className="form-group">
+            <label>To</label>
+            <input
+              type="text"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              placeholder="Station Code (e.g., NDLS)"
+              required
+            />
           </div>
+          <div className="form-group">
+            <label>Date</label>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
+          </div>
+        </div>
 
-          {resultsByDate && (
+        <div className="filter-options">
+          <div className="form-group">
+            <label>Date Range</label>
+            <select value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
+              <option value="0">On selected date only</option>
+              <option value="1">± 1 day</option>
+              <option value="2">± 2 days</option>
+              <option value="3">± 3 days</option>
+            </select>
+          </div>
+          <div className="checkbox-group">
+            <input
+              type="checkbox"
+              id="acOnly"
+              checked={acOnly}
+              onChange={(e) => setAcOnly(e.target.checked)}
+            />
+            <label htmlFor="acOnly">AC Coaches Only</label>
+          </div>
+          <div className="checkbox-group">
+            <input
+              type="checkbox"
+              id="availableOnly"
+              checked={availableOnly}
+              onChange={(e) => setAvailableOnly(e.target.checked)}
+            />
+            <label htmlFor="availableOnly">Show Available Only</label>
+          </div>
+        </div>
+
+        {resultsByDate && (
           <div className="sort-options">
             <div className="form-group">
-                <label>Sort By</label>
-                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                    <option value="departure">Departure Time</option>
-                    <option value="arrival">Arrival Time</option>
-                    <option value="duration">Journey Duration</option>
-                    <option value="price">Price</option>
-                </select>
+              <label>Sort By</label>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value="departure">Departure</option>
+                <option value="arrival">Arrival</option>
+                <option value="duration">Duration</option>
+                <option value="price">Price</option>
+              </select>
             </div>
             <div className="form-group">
-                <label>Order</label>
-                <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value)}>
-                    <option value="asc">Ascending</option>
-                    <option value="desc">Descending</option>
-                </select>
+              <label>Order</label>
+              <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value)}>
+                <option value="asc">Ascending</option>
+                <option value="desc">Descending</option>
+              </select>
             </div>
             <button type="submit" className="resort-button" disabled={isLoading}>
-                Apply Sort
+              Apply Sort
             </button>
           </div>
         )}
-
-          <button type="submit" class = "search-button" disabled={isLoading}>
-            {isLoading ? 'Searching...' : 'Search'}
-          </button>
-        </form>
+        
+        <button type="submit" className="main-search-button" disabled={isLoading}>
+          {isLoading ? 'Searching...' : 'Search'}
+        </button>
+      </form>
 
       {isLoading && <p className="message">Loading results...</p>}
       {error && <p className="message error">{error}</p>}
 
       <div className="search-results">
-        {/* The existing rendering logic already handles multiple dates, so it works perfectly with dateRange */}
         {resultsByDate && Object.keys(resultsByDate).length > 0 && (
           Object.keys(resultsByDate).sort().map(journeyDate => (
             <div key={journeyDate} className="date-group">
@@ -184,18 +187,13 @@ export const TrainSearch = () => {
                     <th>Departs</th>
                     <th>Arrives</th>
                     <th>Duration</th>
-                    <th>Lowest Price</th>
                     <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {resultsByDate[journeyDate].map((train) => {
-                    const lowestPrice = train.coaches.length > 0
-                      ? Math.min(...train.coaches.map(c => c.price).filter(p => p !== null))
-                      : null;
-
-                    return (
-                      <tr key={train.scheduleId}>
+                  {resultsByDate[journeyDate].map((train) => (
+                    <React.Fragment key={train.scheduleId}>
+                      <tr>
                         <td>
                           <div className="train-name">{train.trainName}</div>
                           <div className="train-number">{train.trainNumber}</div>
@@ -204,19 +202,41 @@ export const TrainSearch = () => {
                         <td>{train.to.arrivalTime} ({train.to.stationCode})</td>
                         <td>{train.journeyDurationFormatted}</td>
                         <td>
-                          {lowestPrice !== null && isFinite(lowestPrice) ? `₹${lowestPrice.toFixed(2)}` : 'N/A'}
-                        </td>
-                        <td>
                           <button
-                            className="book-now-button"
-                            onClick={() => handleBookTrain(train)}
+                            className="view-details-button"
+                            onClick={() => handleToggleDetails(train.scheduleId)}
                           >
-                            Book Now
+                            {expandedTrainId === train.scheduleId ? 'Hide Details' : 'View Availability'}
                           </button>
                         </td>
                       </tr>
-                    );
-                  })}
+                      {expandedTrainId === train.scheduleId && (
+                        <tr className="coach-details-row">
+                          <td colSpan="5">
+                            <div className="coach-details-container">
+                              {train.coaches.map((coach) => (
+                                <div key={coach.coachId} className="coach-item">
+                                  <div className="coach-id">{coach.coachId}</div>
+                                  <div className="coach-type">{coach.type}</div>
+                                  <div className="coach-availability">
+                                    {coach.seatsLeft > 0 ? `${coach.seatsLeft} Seats Available` : 'Not Available'}
+                                  </div>
+                                  <div className="coach-price">₹{coach.price.toFixed(2)}</div>
+                                  <button
+                                    className="book-coach-button"
+                                    onClick={() => handleFinalBook(train, coach)}
+                                    disabled={coach.seatsLeft <= 0}
+                                  >
+                                    Book
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  ))}
                 </tbody>
               </table>
             </div>
