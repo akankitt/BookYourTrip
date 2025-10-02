@@ -1,133 +1,158 @@
 const Train = require('../models/trainModel');
 const Schedule = require('../models/scheduleModel');
-const axios = require('axios'); // For calling the pricing service
+const axios = require('axios'); // For the pricing proxy endpoint
 
-// Helper to calculate total duration in minutes
+// --- Helper Functions (Preserved from your old code) ---
+const timeToMinutes = (time) => time ? parseInt(time.split(':')[0]) * 60 + parseInt(time.split(':')[1]) : 0;
+
+const formatDuration = (minutes) => {
+    if (!minutes || minutes < 0) return 'N/A';
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return `${hours}h ${mins}m`;
+};
+
 const calculateDuration = (fromStop, toStop) => {
-    const timeToMinutes = (time) => time ? parseInt(time.split(':')[0]) * 60 + parseInt(time.split(':')[1]) : 0;
-    const startMinutes = (fromStop.dayOffset * 1440) + timeToMinutes(fromStop.departureTime || fromStop.arrivalTime);
-    const endMinutes = (toStop.dayOffset * 1440) + timeToMinutes(toStop.arrivalTime);
+    const startMinutes = ((fromStop.dayOffset || 0) * 1440) + timeToMinutes(fromStop.departureTime || fromStop.arrivalTime);
+    const endMinutes = ((toStop.dayOffset || 0) * 1440) + timeToMinutes(toStop.arrivalTime || toStop.departureTime);
     return endMinutes - startMinutes;
 };
 
+// --- The New, Enhanced Search Controller ---
 exports.findJourneys = async (req, res) => {
-    const { from, to, date } = req.query;
-    if (!from || !to || !date) {
-        return res.status(400).json({ error: 'Missing required parameters: from, to, date.' });
-    }
-
     try {
-        const searchDate = new Date(date);
-        searchDate.setUTCHours(0, 0, 0, 0);
+        const { from, to, date, dateRange, acOnly, availableOnly } = req.query;
 
-        // --- STEP 1: EFFICIENTLY FIND CANDIDATE TRAINS ---
-        // Use the new index on 'stops.code' to find trains that stop at BOTH stations.
+        if (!from || !to || !date) {
+            return res.status(400).json({ success: false, error: 'Missing required parameters: from, to, date.' });
+        }
+        
+        // --- 1. DEFINE THE DATE RANGE FOR THE QUERY ---
+        const centralDate = new Date(date);
+        centralDate.setUTCHours(0, 0, 0, 0);
+        if (isNaN(centralDate.getTime())) {
+            return res.status(400).json({ success: false, error: 'Invalid date format. Use YYYY-MM-DD.' });
+        }
+
+        const range = parseInt(dateRange, 10) || 0;
+        const startDate = new Date(centralDate);
+        startDate.setUTCDate(centralDate.getUTCDate() - range);
+        const endDate = new Date(centralDate);
+        endDate.setUTCDate(centralDate.getUTCDate() + range);
+        endDate.setUTCHours(23, 59, 59, 999);
+
+        // --- 2. EFFICIENTLY FIND CANDIDATE TRAINS ---
         const candidateTrains = await Train.find({
-            'stops.code': from,
-            'stops.code': to
+            'stops.code': from.toUpperCase(),
+            'stops.code': to.toUpperCase()
         }).lean();
 
         if (candidateTrains.length === 0) {
-            return res.json({ count: 0, trains: [] });
+            return res.json({ success: true, resultsByDate: {} });
         }
         
-        // --- STEP 2: FIND SCHEDULES FOR ONLY THOSE TRAINS ON THE GIVEN DATE ---
+        // --- 3. FIND ALL SCHEDULES WITHIN THE ENTIRE DATE RANGE ---
         const trainIds = candidateTrains.map(t => t._id);
-        const schedules = await Schedule.find({
+        const schedulesInRange = await Schedule.find({
             trainId: { $in: trainIds },
-            date: searchDate,
+            date: { $gte: startDate, $lte: endDate },
             status: 'active'
         }).lean();
         
-        // Create a map for quick schedule lookup
-        const scheduleMap = new Map(schedules.map(s => [s.trainId.toString(), s]));
+        const trainMap = new Map(candidateTrains.map(t => [t._id.toString(), t]));
+        const resultsByDate = {};
 
-        const results = [];
+        // --- 4. PROCESS THE ENTIRE DATASET AND GROUP BY DATE ---
+        for (const schedule of schedulesInRange) {
+            const train = trainMap.get(schedule.trainId.toString());
+            if (!train) continue;
 
-        // --- STEP 3: PROCESS AND FILTER RESULTS IN MEMORY ---
-        for (const train of candidateTrains) {
-            const schedule = scheduleMap.get(train._id.toString());
-            if (!schedule) continue; // No schedule for this train on this date
+            const fromStop = train.stops.find(s => s.code === from.toUpperCase());
+            const toStop = train.stops.find(s => s.code === to.toUpperCase());
 
-            const fromStop = train.stops.find(s => s.code === from);
-            const toStop = train.stops.find(s => s.code === to);
-
-            // Ensure the journey is in the correct direction
-            if (!fromStop || !toStop || fromStop.index >= toStop.index) {
-                continue;
-            }
-
-            // Get all the legs that make up this specific journey
+            if (!fromStop || !toStop || fromStop.index >= toStop.index) continue;
+            
             const relevantLegs = schedule.legs.filter(leg => 
                 leg.startStationIndex >= fromStop.index && leg.endStationIndex <= toStop.index
             );
             
-            // If the number of legs doesn't match the required stops, it's an invalid path.
-            if (relevantLegs.length !== (toStop.index - fromStop.index)) {
-                continue;
-            }
-
-            const journeyCoaches = [];
-
-            // For each coach type on the train...
+            if (relevantLegs.length !== (toStop.index - fromStop.index)) continue;
+            
+            let journeyCoaches = [];
             for (const coach of train.coaches) {
                 let minSeats = Infinity;
                 let totalPrice = 0;
+                let isCoachAvailable = true;
 
-                // ...check its availability and price across all legs of the journey.
                 for (const leg of relevantLegs) {
                     const coachDetail = leg.detailsByCoach.find(d => d.coachId === coach.coachId);
                     if (!coachDetail) {
-                        minSeats = 0; // If any leg is missing the coach, it's unavailable.
+                        isCoachAvailable = false;
                         break;
                     }
                     minSeats = Math.min(minSeats, coachDetail.seatsLeft);
                     totalPrice += coachDetail.price;
                 }
                 
-                if (minSeats > 0) {
+                if (isCoachAvailable) {
                     journeyCoaches.push({
                         coachId: coach.coachId,
                         type: coach.type,
-                        seatsAvailable: minSeats,
-                        basePrice: totalPrice,
+                        seatsLeft: minSeats,
+                        totalSeats: coach.totalSeats,
+                        price: totalPrice,
                     });
                 }
             }
             
-            // If there are any available coaches for this journey, add it to the results.
+            // Apply filters from the old code
+            if (acOnly === 'true') {
+                journeyCoaches = journeyCoaches.filter(c => c.type.toLowerCase().includes('ac'));
+            }
+            if (availableOnly === 'true') {
+                journeyCoaches = journeyCoaches.filter(c => c.seatsLeft > 0);
+            }
+
             if (journeyCoaches.length > 0) {
-                results.push({
+                const journeyDate = schedule.date.toISOString().split('T')[0];
+                if (!resultsByDate[journeyDate]) {
+                    resultsByDate[journeyDate] = [];
+                }
+
+                const journeyDuration = calculateDuration(fromStop, toStop);
+                resultsByDate[journeyDate].push({
                     trainId: train._id,
                     scheduleId: schedule._id,
                     trainNumber: train.number,
                     trainName: train.name,
-                    from: {
-                        code: fromStop.code,
-                        departureTime: fromStop.departureTime,
-                    },
-                    to: {
-                        code: toStop.code,
-                        arrivalTime: toStop.arrivalTime,
-                    },
-                    durationMinutes: calculateDuration(fromStop, toStop),
+                    from: { stationCode: fromStop.code, departureTime: fromStop.departureTime, dayOffset: fromStop.dayOffset || 0 },
+                    to: { stationCode: toStop.code, arrivalTime: toStop.arrivalTime, dayOffset: toStop.dayOffset || 0 },
+                    journeyDuration: journeyDuration,
+                    journeyDurationFormatted: formatDuration(journeyDuration),
                     coaches: journeyCoaches,
                 });
             }
         }
+        
+        // Sort trains within each day by departure time
+        for (const date in resultsByDate) {
+            resultsByDate[date].sort((a, b) => a.from.departureTime.localeCompare(b.from.departureTime));
+        }
 
         res.status(200).json({
-            count: results.length,
-            trains: results.sort((a,b) => a.from.departureTime.localeCompare(b.from.departureTime)) // Sort by departure time
+            success: true,
+            searchParams: { from: from.toUpperCase(), to: to.toUpperCase(), date: date },
+            filters: { acOnly: acOnly === 'true', availableOnly: availableOnly === 'true' },
+            resultsByDate: resultsByDate
         });
 
     } catch (error) {
         console.error('Search error:', error);
-        res.status(500).json({ error: 'Internal server error during search.' });
+        res.status(500).json({ success: false, error: 'Internal server error.' });
     }
 };
 
-// This function can be a simple proxy to the pricing service
+//proxy to the pricing service.
 exports.getDynamicPrice = async (req, res) => {
     try {
         const response = await axios.post(`${process.env.PRICING_SERVICE_URL}/calculate-price`, req.body, {
