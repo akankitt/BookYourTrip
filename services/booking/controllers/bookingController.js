@@ -228,6 +228,107 @@ exports.createBooking = async (req, res) => {
     });
 };
 
+exports.initiatePayment = async (req, res) => {
+    const { bookingId } = req.params;
+    const userInfoHeader = req.headers['x-user-info'];
+
+    if (!userInfoHeader) {
+        return res.status(401).json({ error: 'Not authorized, no user info provided.' });
+    }
+
+    let userInfo;
+    try {
+        userInfo = JSON.parse(userInfoHeader);
+    } catch (parseError) {
+        return res.status(400).json({ error: 'Invalid user info format.' });
+    }
+
+    if (!userInfo?.userId || !ObjectId.isValid(userInfo.userId)) {
+        return res.status(401).json({ error: 'Invalid user identity.' });
+    }
+
+    if (!ObjectId.isValid(bookingId)) {
+        return res.status(400).json({ error: 'Invalid bookingId.' });
+    }
+
+    if (!process.env.PAYMENT_SERVICE_URL || !process.env.INTERNAL_API_SECRET) {
+        console.error('Payment service or internal secret is not configured.');
+        return res.status(500).json({ error: 'Payment processing is currently unavailable.' });
+    }
+
+    try {
+        // Find the booking and ensure it's in the correct state to be paid for.
+        const booking = await Booking.findOne({
+            _id: bookingId,
+            userId: userInfo.userId,
+        }).lean();
+
+        if (!booking) {
+            return res.status(404).json({ error: 'Booking not found or you do not have permission to view it.' });
+        }
+
+        if (booking.status !== 'RESERVED') {
+            return res.status(409).json({ error: `Booking cannot be paid for in its current state: ${booking.status}` });
+        }
+
+        // If a payment intent already exists, return its details instead of creating a new one.
+        if (booking.paymentIntentId) {
+            // Note: The client secret should ideally be retrieved again or cached securely,
+            // as it's sensitive and shouldn't be stored in the booking document long-term.
+            // For this implementation, we assume the payment service can provide it if needed.
+            // Here, we'll just signal that it exists. A full implementation would re-fetch the secret.
+            return res.status(200).json({
+                message: 'Payment intent already exists.',
+                bookingId: booking._id,
+                paymentIntentId: booking.paymentIntentId,
+                // clientSecret would be re-fetched here in a real-world scenario
+            });
+        }
+
+        if (typeof booking.finalPrice !== 'number' || booking.finalPrice <= 0) {
+            return res.status(409).json({ error: 'Booking price not finalized. Cannot initiate payment.' });
+        }
+
+        // Create payment intent via the payment service
+        const paymentResponse = await axios.post(
+            `${process.env.PAYMENT_SERVICE_URL}/create-intent`,
+            { bookingId: booking._id, amount: booking.finalPrice },
+            { headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET } }
+        );
+
+        const paymentData = paymentResponse?.data;
+        if (!paymentData?.paymentIntentId || !paymentData?.clientSecret) {
+            console.error(`[API] Payment service returned incomplete data for ${bookingId}.`, paymentData);
+            return res.status(502).json({ error: 'Payment service returned an unexpected response.' });
+        }
+
+        // Atomically update the booking with the new paymentIntentId
+        const updatedBooking = await Booking.findOneAndUpdate(
+            { _id: bookingId, status: 'RESERVED', paymentIntentId: { $exists: false } },
+            { $set: { paymentIntentId: paymentData.paymentIntentId } },
+            { new: true }
+        ).lean();
+
+        if (!updatedBooking) {
+            // This can happen if another request created an intent in the meantime (race condition).
+            // In this case, we tell the user to try fetching the status again.
+            return res.status(409).json({ error: 'Booking was updated by another request. Please try again.' });
+        }
+
+        return res.status(200).json({
+            message: 'Payment intent created successfully.',
+            bookingId: updatedBooking._id,
+            paymentIntentId: updatedBooking.paymentIntentId,
+            paymentClientSecret: paymentData.clientSecret
+        });
+
+    } catch (error) {
+        const meta = error.response?.data || error.message;
+        console.error(`[API] Failed to create payment intent for ${bookingId}:`, meta);
+        return res.status(502).json({ error: 'Failed to initiate payment.' });
+    }
+};
+
 exports.getBookingStatus = async (req, res) => {
     const { bookingId } = req.params;
     const userInfoHeader = req.headers['x-user-info'];
@@ -259,47 +360,9 @@ exports.getBookingStatus = async (req, res) => {
             return res.status(403).json({ error: 'Forbidden: You can only view your own bookings.' });
         }
         
-        if (booking.status === 'RESERVED' && !booking.paymentIntentId) {
-            console.log(`[API] Booking ${bookingId} is RESERVED. Initiating payment intent.`);
-            if (typeof booking.finalPrice !== 'number' || booking.finalPrice <= 0) {
-                console.warn(`[API] Booking ${bookingId} missing valid final price. Cannot initiate payment.`);
-                return res.status(409).json({ error: 'Booking price not finalized yet. Please retry shortly.' });
-            }
-            if (!process.env.PAYMENT_SERVICE_URL) {
-                console.error('PAYMENT_SERVICE_URL env variable is not set.');
-                return res.status(500).json({ error: 'Payment service unavailable.' });
-            }
-            if (!process.env.INTERNAL_API_SECRET) {
-                console.error('INTERNAL_API_SECRET env variable is not set.');
-                return res.status(500).json({ error: 'Internal authentication not configured.' });
-            }
-            try {
-                const paymentResponse = await axios.post(
-                    `${process.env.PAYMENT_SERVICE_URL}/create-intent`,
-                    { bookingId: booking._id, amount: booking.finalPrice },
-                    { headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET } }
-                );
-                const paymentData = paymentResponse?.data;
-                if (!paymentData?.paymentIntentId || !paymentData?.clientSecret) {
-                    console.error(`[API] Payment service returned incomplete data for ${bookingId}.`, paymentData);
-                    return res.status(502).json({ error: 'Payment service returned unexpected response.' });
-                }
-
-                await Booking.findByIdAndUpdate(
-                    bookingId,
-                    { paymentIntentId: paymentData.paymentIntentId }
-                );
-                const refreshedBooking = await Booking.findById(bookingId).lean();
-                return res.json({
-                    ...refreshedBooking,
-                    paymentClientSecret: paymentData.clientSecret
-                });
-            } catch (paymentError) {
-                const meta = paymentError.response?.data || paymentError.message;
-                console.error(`[API] Failed to create payment intent for ${bookingId}:`, meta);
-                return res.status(502).json({ error: 'Failed to initiate payment.' });
-            }
-        }
+        // The GET endpoint is now purely for reading status. 
+        // The client will receive the booking state, and if it's 'RESERVED',
+        // it can then call the new POST /:bookingId/initiate-payment endpoint.
         res.status(200).json(booking);
     } catch (error) {
         console.error("Get booking status error:", error);
