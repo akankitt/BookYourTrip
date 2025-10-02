@@ -25,27 +25,39 @@ export const HomePage = () => {
     <div className="homepage-container">
       <header className="dashboard-header">
         <h2>Train Booking System</h2>
-        <div className="header-user-info">
-          <span>Welcome, <strong>{user?.name || 'Guest'}</strong>!</span>
-          <button className="logout-button" onClick={logout}>Logout</button>
-        </div>
+        {user && ( // Only show user info and logout if the user is logged in
+          <div className="header-user-info">
+            <span>Welcome, <strong>{user.name}</strong>!</span>
+            <button className="logout-button" onClick={logout}>Logout</button>
+          </div>
+        )}
       </header>
 
-      <nav className="dashboard-nav">
-        <button onClick={() => setActiveView('search')} className={activeView === 'search' ? 'active' : ''}>
-          Search & Book
-        </button>
-        <button onClick={() => setActiveView('bookings')} className={activeView === 'bookings' ? 'active' : ''}>
-          My Bookings
-        </button>
-        <button onClick={() => setActiveView('profile')} className={activeView === 'profile' ? 'active' : ''}>
-          Profile
-        </button>
-      </nav>
+      {user && ( // Only show the navigation if the user is logged in
+        <nav className="dashboard-nav">
+          <button onClick={() => setActiveView('search')} className={activeView === 'search' ? 'active' : ''}>
+            Search & Book
+          </button>
+          <button onClick={() => setActiveView('bookings')} className={activeView === 'bookings' ? 'active' : ''}>
+            My Bookings
+          </button>
+          <button onClick={() => setActiveView('profile')} className={activeView === 'profile' ? 'active' : ''}>
+            Profile
+          </button>
+        </nav>
+      )}
 
       <main className="dashboard-content">
-        {renderContent()}
+        {/* NEW: Wrapper div to center the content on the page */}
+        <div className="content-wrapper">
+          {renderContent()}
+        </div>
       </main>
+
+      {/* NEW: A simple footer to anchor the bottom of the page */}
+      <footer className="dashboard-footer">
+        <p>&copy; {new Date().getFullYear()} Train Booking System. All rights reserved. | Kanpur, Uttar Pradesh</p>
+      </footer>
     </div>
   );
 };

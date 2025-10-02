@@ -21,7 +21,7 @@ const calculateDuration = (fromStop, toStop) => {
 // --- The New, Enhanced Search Controller ---
 exports.findJourneys = async (req, res) => {
     try {
-        const { from, to, date, dateRange, acOnly, availableOnly } = req.query;
+        const { from, to, date, dateRange, acOnly, availableOnly, sortBy = 'departure', sortOrder = 'asc' } = req.query;
 
         if (!from || !to || !date) {
             return res.status(400).json({ success: false, error: 'Missing required parameters: from, to, date.' });
@@ -134,9 +134,36 @@ exports.findJourneys = async (req, res) => {
             }
         }
         
-        // Sort trains within each day by departure time
+        // --- NEW: DYNAMIC SORTING LOGIC ---
+        const getMinPrice = (train) => {
+            if (!train.coaches || train.coaches.length === 0) return Infinity;
+            const prices = train.coaches.map(c => c.price).filter(p => p !== null);
+            return prices.length > 0 ? Math.min(...prices) : Infinity;
+        };
+
         for (const date in resultsByDate) {
-            resultsByDate[date].sort((a, b) => a.from.departureTime.localeCompare(b.from.departureTime));
+            resultsByDate[date].sort((a, b) => {
+                let comparison = 0;
+                switch (sortBy) {
+                    case 'arrival':
+                        comparison = a.to.arrivalTime.localeCompare(b.to.arrivalTime);
+                        break;
+                    case 'duration':
+                        comparison = a.journeyDuration - b.journeyDuration;
+                        break;
+                    case 'price':
+                        const priceA = getMinPrice(a);
+                        const priceB = getMinPrice(b);
+                        comparison = priceA - priceB;
+                        break;
+                    case 'departure':
+                    default:
+                        comparison = a.from.departureTime.localeCompare(b.from.departureTime);
+                        break;
+                }
+                // Apply sort order
+                return sortOrder === 'asc' ? comparison : -comparison;
+            });
         }
 
         res.status(200).json({
