@@ -42,6 +42,7 @@ const serviceTargets = {
     '/api/provider': 'http://localhost:5004',
     '/api/search': 'http://localhost:5005',
     '/api/pricing': 'http://localhost:5010',
+    '/api/booking': 'http://localhost:5006',
 };
 
 for (const prefix in serviceTargets) {
