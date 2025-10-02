@@ -6,3 +6,5 @@ THINGS TO DO:
 4) Correct auth service (user and buyers able to log in into each others sites)
 5) Implement payment service
 6) Potentially split the database into 2
+7) Queue reconnect handling
+8) Alert price fallback

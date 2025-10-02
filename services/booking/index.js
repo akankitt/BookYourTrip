@@ -12,8 +12,6 @@ app.use(morgan('dev'));
 app.use(express.json());
 
 const startApiServer = async () => {
-    // --- THIS IS THE FIX ---
-    // The API server establishes its own, independent connection to the database.
     try {
         await mongoose.connect(process.env.MONGO_URI);
         console.log('✓ API Server connected to MongoDB.');

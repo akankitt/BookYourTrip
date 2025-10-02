@@ -24,8 +24,12 @@ const releaseExpiredReservations = async () => {
                 { 'leg.startStationIndex': { $gte: booking.fromIndex }, 'leg.endStationIndex': { $lte: booking.toIndex } },
                 { 'coach.coachId': booking.coachId }
             ];
-            await Schedule.updateOne({ _id: booking.scheduleId }, updateOp, { arrayFilters, session });
-            
+            const updateResult = await Schedule.updateOne({ _id: booking.scheduleId }, updateOp, { arrayFilters, session });
+
+            if (!updateResult?.matchedCount || !updateResult?.modifiedCount) {
+                throw new Error('SCHEDULE_UPDATE_FAILED');
+            }
+
             booking.status = 'EXPIRED';
             booking.failureReason = 'Payment time expired.';
             await booking.save({ session });

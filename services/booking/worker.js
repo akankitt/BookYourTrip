@@ -1,50 +1,95 @@
 require('dotenv').config({ path: __dirname + '/../../envs/booking.env' });
 const mongoose = require('mongoose');
 const { connectQueue, getChannel } = require('./services/queue');
-// Import models from the correct /models directory
 const Booking = require('./models/bookingModel');
 const Schedule = require('./models/scheduleModel');
 
+const { ObjectId } = mongoose.Types;
+
 // --- BOOKING JOB PROCESSOR ---
 const processBookingJob = async (msg, channel) => {
-    const { bookingId } = JSON.parse(msg.content.toString());
-    console.log(`[BOOKING-WORKER] Received job for booking ID: ${bookingId}`);
-    
-    // --- THIS IS THE CRITICAL FIX ---
-    // Start the session from the main 'mongoose' object, which holds the
-    // default connection for this process, instead of the non-existent 'db' object.
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
+    let payload;
     try {
+        payload = JSON.parse(msg.content.toString());
+    } catch (parseError) {
+        console.error('[BOOKING-WORKER] Invalid job payload. Discarding message.', parseError);
+        channel.ack(msg);
+        return;
+    }
+
+    const { bookingId } = payload;
+    if (!ObjectId.isValid(bookingId)) {
+        console.error(`[BOOKING-WORKER] Received job with invalid booking ID: ${bookingId}`);
+        channel.ack(msg);
+        return;
+    }
+
+    const session = await mongoose.startSession();
+    try {
+        session.startTransaction();
+
         const booking = await Booking.findById(bookingId).session(session);
-        if (!booking || booking.status !== 'PENDING') {
-            console.log(`[BOOKING-WORKER] Booking ${bookingId} invalid or already processed. Acknowledging.`);
-            return channel.ack(msg);
+        if (!booking) {
+            await session.abortTransaction();
+            console.warn(`[BOOKING-WORKER] Booking ${bookingId} no longer exists. Skipping.`);
+            return;
         }
 
-        const updateOp = { $inc: { 'legs.$[leg].detailsByCoach.$[coach].seatsLeft': -booking.numberOfSeats } };
-        const arrayFilters = [
-            { 'leg.startStationIndex': { $gte: booking.fromIndex }, 'leg.endStationIndex': { $lte: booking.toIndex } },
-            { 'coach.coachId': booking.coachId, 'coach.seatsLeft': { $gte: booking.numberOfSeats } }
-        ];
+        if (booking.status !== 'PENDING') {
+            await session.abortTransaction();
+            console.log(`[BOOKING-WORKER] Booking ${bookingId} already processed with status ${booking.status}.`);
+            return;
+        }
 
-        const updateResult = await Schedule.updateOne({ _id: booking.scheduleId }, updateOp, { arrayFilters, session });
+        if (typeof booking.finalPrice !== 'number' || !Number.isFinite(booking.finalPrice) || booking.finalPrice <= 0) {
+            const perSeatFallback = Number(booking.unitPrice) || Number(booking.basePricePerSeat);
+            const computedFallback = Math.round((perSeatFallback * booking.numberOfSeats || 0) * 100) / 100;
+            if (Number.isFinite(computedFallback) && computedFallback > 0) {
+                booking.finalPrice = computedFallback;
+                console.warn(`[BOOKING-WORKER] Booking ${bookingId} missing final price. Applied fallback value ${computedFallback}.`);
+            } else {
+                throw new Error('FINAL_PRICE_MISSING');
+            }
+        }
 
-        if (updateResult.matchedCount === 0 || updateResult.modifiedCount === 0) {
+        const updateResult = await Schedule.updateOne(
+            { _id: booking.scheduleId },
+            { $inc: { 'legs.$[leg].detailsByCoach.$[coach].seatsLeft': -booking.numberOfSeats } },
+            {
+                arrayFilters: [
+                    {
+                        'leg.startStationIndex': { $gte: booking.fromIndex },
+                        'leg.endStationIndex': { $lte: booking.toIndex }
+                    },
+                    {
+                        'coach.coachId': booking.coachId,
+                        'coach.seatsLeft': { $gte: booking.numberOfSeats }
+                    }
+                ],
+                session
+            }
+        );
+
+        if (!updateResult?.matchedCount || !updateResult?.modifiedCount) {
             throw new Error('SEATS_UNAVAILABLE');
         }
 
         booking.status = 'RESERVED';
         booking.reservationExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
         await booking.save({ session });
-        
+
         await session.commitTransaction();
-        console.log(`[BOOKING-WORKER] ✓ Successfully reserved seat for booking ${bookingId}.`);
+        console.log(`[BOOKING-WORKER] ✓ Successfully reserved seats for booking ${bookingId}.`);
     } catch (error) {
         await session.abortTransaction();
-        console.error(`[BOOKING-WORKER] ✗ Failed to process booking ${bookingId}:`, error.message);
-        await Booking.findByIdAndUpdate(bookingId, { status: 'FAILED', failureReason: error.message });
+        console.error(`[BOOKING-WORKER] ✗ Failed to process booking ${bookingId}: ${error.message}`);
+        const failureReason = ['SEATS_UNAVAILABLE', 'FINAL_PRICE_MISSING'].includes(error.message)
+            ? error.message
+            : 'BOOKING_PROCESSING_ERROR';
+        await Booking.findByIdAndUpdate(bookingId, {
+            status: 'FAILED',
+            failureReason
+        });
     } finally {
         session.endSession();
         channel.ack(msg);
@@ -53,18 +98,43 @@ const processBookingJob = async (msg, channel) => {
 
 // --- PAYMENT CONFIRMATION JOB PROCESSOR ---
 const processConfirmationJob = async (msg, channel) => {
+    let payload;
     try {
-        const { bookingId, status } = JSON.parse(msg.content.toString());
-        console.log(`[CONFIRM-WORKER] Received payment status '${status}' for booking ${bookingId}`);
+        payload = JSON.parse(msg.content.toString());
+    } catch (parseError) {
+        console.error('[CONFIRM-WORKER] Invalid confirmation payload. Discarding message.', parseError);
+        channel.ack(msg);
+        return;
+    }
 
+    const { bookingId, status } = payload;
+
+    if (!ObjectId.isValid(bookingId)) {
+        console.warn(`[CONFIRM-WORKER] Invalid booking ID in confirmation: ${bookingId}`);
+        channel.ack(msg);
+        return;
+    }
+
+    if (!['SUCCESS', 'FAILED'].includes(status)) {
+        console.warn(`[CONFIRM-WORKER] Unknown payment status '${status}' for booking ${bookingId}.`);
+        channel.ack(msg);
+        return;
+    }
+
+    try {
         const booking = await Booking.findById(bookingId);
-        if (!booking || booking.status !== 'RESERVED') {
-            console.warn(`[CONFIRM-WORKER] Booking ${bookingId} not in RESERVED state. Ignoring.`);
-            return channel.ack(msg);
+        if (!booking) {
+            console.warn(`[CONFIRM-WORKER] Booking ${bookingId} not found. Skipping.`);
+            return;
         }
-        
+
+        if (booking.status !== 'RESERVED') {
+            console.warn(`[CONFIRM-WORKER] Booking ${bookingId} is in status ${booking.status}. Expected RESERVED.`);
+            return;
+        }
+
         booking.status = status === 'SUCCESS' ? 'CONFIRMED' : 'FAILED';
-        booking.failureReason = status !== 'SUCCESS' ? 'PAYMENT_FAILED' : undefined;
+        booking.failureReason = status === 'SUCCESS' ? undefined : 'PAYMENT_FAILED';
         await booking.save();
         console.log(`[CONFIRM-WORKER] ✓ Booking ${bookingId} status updated to ${booking.status}.`);
     } catch (error) {
@@ -86,8 +156,18 @@ const startWorkers = async () => {
     }
 
     const channel = getChannel();
+    if (!channel) {
+        console.error('✗ Worker could not obtain a RabbitMQ channel. Exiting.');
+        process.exit(1);
+    }
+
     const bookingQueue = process.env.BOOKING_QUEUE_NAME;
     const confirmationQueue = process.env.PAYMENT_CONFIRMATION_QUEUE_NAME;
+
+    if (!bookingQueue || !confirmationQueue) {
+        console.error('✗ Required queue names are missing in environment configuration.');
+        process.exit(1);
+    }
 
     channel.prefetch(1);
 

@@ -1,69 +1,303 @@
+const mongoose = require('mongoose');
 const Booking = require('../models/bookingModel');
+const Schedule = require('../models/scheduleModel');
 const { sendToQueue } = require('../services/queue');
 const axios = require('axios');
 
-exports.createBooking = async (req, res) => {
-    // This function is likely correct, but we'll use the new import for consistency.
-    const { trainId, scheduleId, fromIndex, toIndex, fromStationCode, toStationCode, coachId, numberOfSeats } = req.body;
-    const userInfo = JSON.parse(req.headers['x-user-info']);
-    
-    try {
-        const booking = await Booking.create({
-            userId: userInfo.userId, trainId, scheduleId, fromIndex, toIndex, 
-            fromStationCode, toStationCode, coachId, numberOfSeats, status: 'PENDING'
-        });
+const { ObjectId } = mongoose.Types;
 
+exports.createBooking = async (req, res) => {
+    const { trainId, scheduleId, fromIndex, toIndex, fromStationCode, toStationCode, coachId, numberOfSeats } = req.body;
+    const userInfoHeader = req.headers['x-user-info'];
+
+    if (!userInfoHeader) {
+        return res.status(401).json({ error: 'Not authorized, no user info provided.' });
+    }
+
+    let userInfo;
+    try {
+        userInfo = JSON.parse(userInfoHeader);
+    } catch (parseError) {
+        return res.status(400).json({ error: 'Invalid user info format.' });
+    }
+
+    if (!userInfo?.userId || !ObjectId.isValid(userInfo.userId)) {
+        return res.status(401).json({ error: 'Invalid user identity.' });
+    }
+
+    const missingFields = [];
+    if (!trainId) missingFields.push('trainId');
+    if (!scheduleId) missingFields.push('scheduleId');
+    if (fromIndex === undefined) missingFields.push('fromIndex');
+    if (toIndex === undefined) missingFields.push('toIndex');
+    if (!fromStationCode) missingFields.push('fromStationCode');
+    if (!toStationCode) missingFields.push('toStationCode');
+    if (!coachId) missingFields.push('coachId');
+    if (numberOfSeats === undefined) missingFields.push('numberOfSeats');
+    if (missingFields.length > 0) {
+        return res.status(400).json({ error: `Missing required fields: ${missingFields.join(', ')}` });
+    }
+
+    if (!ObjectId.isValid(trainId) || !ObjectId.isValid(scheduleId)) {
+        return res.status(400).json({ error: 'Invalid trainId or scheduleId.' });
+    }
+
+    if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex < 0 || toIndex <= fromIndex) {
+        return res.status(400).json({ error: 'Invalid travel leg indices.' });
+    }
+
+    const sanitizedFromCode = String(fromStationCode).trim().toUpperCase();
+    const sanitizedToCode = String(toStationCode).trim().toUpperCase();
+    const sanitizedCoachId = String(coachId).trim();
+
+    if (!sanitizedFromCode || !sanitizedToCode || !sanitizedCoachId) {
+        return res.status(400).json({ error: 'Station codes and coachId must be non-empty strings.' });
+    }
+
+    const seatsRequested = Number(numberOfSeats);
+    if (!Number.isInteger(seatsRequested) || seatsRequested <= 0) {
+        return res.status(400).json({ error: 'numberOfSeats must be a positive integer.' });
+    }
+
+    const toCurrency = (value, fallback = 0) => {
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric)) {
+            const fallbackNumeric = Number(fallback);
+            return Math.round((Number.isFinite(fallbackNumeric) ? fallbackNumeric : 0) * 100) / 100;
+        }
+        return Math.round(numeric * 100) / 100;
+    };
+
+    if (!process.env.BOOKING_QUEUE_NAME) {
+        console.error('BOOKING_QUEUE_NAME env variable is not set.');
+        return res.status(500).json({ error: 'Booking queue not configured.' });
+    }
+
+    if (!process.env.PRICING_SERVICE_URL) {
+        console.error('PRICING_SERVICE_URL env variable is not set.');
+        return res.status(500).json({ error: 'Pricing service unavailable.' });
+    }
+
+    if (!process.env.INTERNAL_API_SECRET) {
+        console.error('INTERNAL_API_SECRET env variable is not set.');
+        return res.status(500).json({ error: 'Internal authentication not configured.' });
+    }
+
+    let schedule;
+    try {
+        schedule = await Schedule.findById(scheduleId).lean();
+    } catch (error) {
+        console.error(`Failed to fetch schedule ${scheduleId}:`, error);
+        return res.status(500).json({ error: 'Unable to load schedule information.' });
+    }
+
+    if (!schedule) {
+        return res.status(404).json({ error: 'Schedule not found.' });
+    }
+
+    if (!Array.isArray(schedule.legs) || schedule.legs.length === 0) {
+        return res.status(400).json({ error: 'Schedule has no legs for pricing.' });
+    }
+
+    if (schedule.trainId && schedule.trainId.toString() !== String(trainId)) {
+        return res.status(400).json({ error: 'Schedule does not belong to the selected train.' });
+    }
+
+    const relevantLegs = schedule.legs.filter((leg) =>
+        Number.isInteger(leg.startStationIndex) &&
+        Number.isInteger(leg.endStationIndex) &&
+        leg.startStationIndex >= fromIndex &&
+        leg.endStationIndex <= toIndex
+    );
+
+    if (relevantLegs.length !== (toIndex - fromIndex)) {
+        return res.status(400).json({ error: 'Invalid journey indices provided.' });
+    }
+
+    let basePricePerSeat = 0;
+    for (const leg of relevantLegs) {
+        const coachDetail = Array.isArray(leg.detailsByCoach)
+            ? leg.detailsByCoach.find((detail) => detail.coachId === sanitizedCoachId)
+            : null;
+
+        if (!coachDetail) {
+            return res.status(404).json({ error: `Coach ${sanitizedCoachId} not found for the selected journey.` });
+        }
+
+        if (typeof coachDetail.price !== 'number' || coachDetail.price < 0) {
+            return res.status(500).json({ error: 'Invalid pricing configuration for selected coach.' });
+        }
+
+        if (coachDetail.seatsLeft < seatsRequested) {
+            return res.status(409).json({ error: 'Insufficient seats available for the requested coach.' });
+        }
+
+        basePricePerSeat += coachDetail.price;
+    }
+
+    if (!Number.isFinite(basePricePerSeat) || basePricePerSeat <= 0) {
+        return res.status(500).json({ error: 'Unable to determine base price for journey.' });
+    }
+
+    const roundedBasePricePerSeat = toCurrency(basePricePerSeat);
+
+    let pricingData;
+    try {
+        const pricingResponse = await axios.post(
+            `${process.env.PRICING_SERVICE_URL}/calculate-price`,
+            { scheduleId, fromIndex, toIndex, coachId: sanitizedCoachId },
+            { headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET } }
+        );
+        pricingData = pricingResponse?.data;
+    } catch (error) {
+        const meta = error.response?.data || error.message;
+        console.error(`Failed to fetch dynamic price for booking request:`, meta);
+        return res.status(502).json({ error: 'Pricing service unavailable. Please try again later.' });
+    }
+
+    const unitFinalPrice = Number(pricingData?.finalPrice);
+    if (!Number.isFinite(unitFinalPrice) || unitFinalPrice <= 0) {
+        console.error('Pricing service returned invalid final price:', pricingData);
+        return res.status(502).json({ error: 'Pricing service returned an invalid response.' });
+    }
+
+    const roundedUnitPrice = toCurrency(unitFinalPrice);
+    const totalBasePrice = toCurrency(roundedBasePricePerSeat * seatsRequested, roundedBasePricePerSeat * seatsRequested);
+    const normalizedFinalPrice = toCurrency(roundedUnitPrice * seatsRequested, totalBasePrice);
+    const normalizedBreakdown = (pricingData && typeof pricingData.breakdown === 'object') ? {
+        basePrice: toCurrency(pricingData.breakdown.basePrice, roundedBasePricePerSeat),
+        urgencySurcharge: toCurrency(pricingData.breakdown.urgencySurcharge),
+        demandSurcharge: toCurrency(pricingData.breakdown.demandSurcharge),
+        dayOfWeekSurcharge: toCurrency(pricingData.breakdown.dayOfWeekSurcharge)
+    } : undefined;
+    
+    let booking;
+    try {
+        const bookingPayload = {
+            userId: userInfo.userId,
+            trainId,
+            scheduleId,
+            fromIndex,
+            toIndex,
+            fromStationCode: sanitizedFromCode,
+            toStationCode: sanitizedToCode,
+            coachId: sanitizedCoachId,
+            numberOfSeats: seatsRequested,
+            basePricePerSeat: Number(roundedBasePricePerSeat),
+            unitPrice: Number(roundedUnitPrice),
+            finalPrice: Number(normalizedFinalPrice),
+            status: 'PENDING'
+        };
+
+        if (!Number.isFinite(bookingPayload.finalPrice) || bookingPayload.finalPrice <= 0) {
+            throw new Error('COMPUTED_FINAL_PRICE_INVALID');
+        }
+
+        if (normalizedBreakdown) {
+            bookingPayload.pricingBreakdown = normalizedBreakdown;
+        }
+
+        booking = await Booking.create(bookingPayload);
+    } catch (error) {
+        console.error('Booking initiation error:', error?.message || error);
+        if (error?.errors) {
+            console.error('Booking validation details:', Object.fromEntries(Object.entries(error.errors).map(([key, value]) => [key, value?.message])));
+        }
+        return res.status(500).json({ error: 'Failed to persist booking request.' });
+    }
+
+    try {
         sendToQueue(process.env.BOOKING_QUEUE_NAME, { bookingId: booking._id });
         console.log(`[API] Booking request ${booking._id} accepted and sent to queue.`);
-
-        res.status(202).json({
-            message: "Booking request received. A seat is being reserved for you.",
-            bookingId: booking._id
+    } catch (queueError) {
+        console.error(`Failed to enqueue booking ${booking._id}:`, queueError);
+        await Booking.findByIdAndUpdate(booking._id, {
+            status: 'FAILED',
+            failureReason: 'QUEUE_PUBLISH_FAILED'
         });
-    } catch (error) {
-        console.error("Booking initiation error:", error);
-        res.status(500).json({ error: 'Failed to initiate booking process.' });
+        return res.status(503).json({ error: 'Booking queue unavailable. Please try again later.' });
     }
+
+    return res.status(202).json({
+        message: 'Booking request received. A seat is being reserved for you.',
+        bookingId: booking._id,
+        finalPrice: normalizedFinalPrice,
+        unitPrice: roundedUnitPrice,
+        basePricePerSeat: roundedBasePricePerSeat,
+        priceBreakdown: normalizedBreakdown
+    });
 };
 
 exports.getBookingStatus = async (req, res) => {
     const { bookingId } = req.params;
     const userInfoHeader = req.headers['x-user-info'];
 
-    // Add a safety check for the header
     if (!userInfoHeader) {
         return res.status(401).json({ error: 'Not authorized, no user info provided.' });
     }
-    const userInfo = JSON.parse(userInfoHeader);
+
+    let userInfo;
+    try {
+        userInfo = JSON.parse(userInfoHeader);
+    } catch (parseError) {
+        return res.status(400).json({ error: 'Invalid user info format.' });
+    }
+
+    if (!userInfo?.userId || !ObjectId.isValid(userInfo.userId)) {
+        return res.status(401).json({ error: 'Invalid user identity.' });
+    }
+
+    if (!ObjectId.isValid(bookingId)) {
+        return res.status(400).json({ error: 'Invalid bookingId.' });
+    }
 
     try {
-        // Now that 'Booking' is correctly imported, this line will work.
         const booking = await Booking.findById(bookingId).lean();
         if (!booking) return res.status(404).json({ error: 'Booking not found.' });
         
-        if (booking.userId.toString() !== userInfo.userId) {
+        if (booking.userId?.toString() !== userInfo.userId) {
             return res.status(403).json({ error: 'Forbidden: You can only view your own bookings.' });
         }
         
         if (booking.status === 'RESERVED' && !booking.paymentIntentId) {
             console.log(`[API] Booking ${bookingId} is RESERVED. Initiating payment intent.`);
+            if (typeof booking.finalPrice !== 'number' || booking.finalPrice <= 0) {
+                console.warn(`[API] Booking ${bookingId} missing valid final price. Cannot initiate payment.`);
+                return res.status(409).json({ error: 'Booking price not finalized yet. Please retry shortly.' });
+            }
+            if (!process.env.PAYMENT_SERVICE_URL) {
+                console.error('PAYMENT_SERVICE_URL env variable is not set.');
+                return res.status(500).json({ error: 'Payment service unavailable.' });
+            }
+            if (!process.env.INTERNAL_API_SECRET) {
+                console.error('INTERNAL_API_SECRET env variable is not set.');
+                return res.status(500).json({ error: 'Internal authentication not configured.' });
+            }
             try {
                 const paymentResponse = await axios.post(
                     `${process.env.PAYMENT_SERVICE_URL}/create-intent`,
                     { bookingId: booking._id, amount: booking.finalPrice },
                     { headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET } }
                 );
-                
-                await Booking.findByIdAndUpdate(bookingId, { 
-                    paymentIntentId: paymentResponse.data.paymentIntentId 
-                });
-                return res.json({ 
-                    ...booking, 
-                    paymentClientSecret: paymentResponse.data.clientSecret 
+                const paymentData = paymentResponse?.data;
+                if (!paymentData?.paymentIntentId || !paymentData?.clientSecret) {
+                    console.error(`[API] Payment service returned incomplete data for ${bookingId}.`, paymentData);
+                    return res.status(502).json({ error: 'Payment service returned unexpected response.' });
+                }
+
+                await Booking.findByIdAndUpdate(
+                    bookingId,
+                    { paymentIntentId: paymentData.paymentIntentId }
+                );
+                const refreshedBooking = await Booking.findById(bookingId).lean();
+                return res.json({
+                    ...refreshedBooking,
+                    paymentClientSecret: paymentData.clientSecret
                 });
             } catch (paymentError) {
-                console.error(`[API] Failed to create payment intent for ${bookingId}:`, paymentError);
-                return res.status(500).json({ error: 'Failed to initiate payment.' });
+                const meta = paymentError.response?.data || paymentError.message;
+                console.error(`[API] Failed to create payment intent for ${bookingId}:`, meta);
+                return res.status(502).json({ error: 'Failed to initiate payment.' });
             }
         }
         res.status(200).json(booking);
