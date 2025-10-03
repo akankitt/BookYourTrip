@@ -267,7 +267,7 @@ exports.initiatePayment = async (req, res) => {
             return res.status(404).json({ error: 'Booking not found or you do not have permission to view it.' });
         }
 
-        if (booking.status !== 'RESERVED') {
+        if (booking.status !== 'PENDING') {
             return res.status(409).json({ error: `Booking cannot be paid for in its current state: ${booking.status}` });
         }
 
@@ -304,7 +304,7 @@ exports.initiatePayment = async (req, res) => {
 
         // Atomically update the booking with the new paymentIntentId
         const updatedBooking = await Booking.findOneAndUpdate(
-            { _id: bookingId, status: 'RESERVED', paymentIntentId: { $exists: false } },
+            { _id: bookingId, status: 'PENDING', paymentIntentId: { $exists: false } },
             { $set: { paymentIntentId: paymentData.paymentIntentId } },
             { new: true }
         ).lean();

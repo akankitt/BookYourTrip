@@ -70,7 +70,7 @@ export const UserBookings = () => {
                   <td data-label="To">{booking.toStationCode}</td>
                   <td data-label="Date">{new Date(booking.createdAt).toLocaleDateString()}</td>
                   <td data-label="Seats">{booking.numberOfSeats}</td>
-                  <td data-label="Price">${booking.finalPrice.toFixed(2)}</td>
+                  <td data-label="Price">{booking.finalPrice.toFixed(2)} Rs</td>
                   <td data-label="Status">
                     <span className={`status ${booking.status?.toLowerCase()}`}>{booking.status}</span>
                   </td>

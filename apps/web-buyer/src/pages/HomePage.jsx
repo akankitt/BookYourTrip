@@ -7,7 +7,7 @@ import './HomePage.css';
 
 export const HomePage = () => {
   const { user, logout } = useAuth();
-  const [activeView, setActiveView] = useState('search'); // Default view
+  const [activeView, setActiveView] = useState('search');
 
   const renderContent = () => {
     switch (activeView) {
@@ -17,47 +17,41 @@ export const HomePage = () => {
         return <UserBookings />;
       case 'search':
       default:
-        return <TrainSearch />;
+        // --- MODIFIED: Pass the setActiveView function as a prop ---
+        return <TrainSearch setActiveView={setActiveView} />;
     }
   };
 
   return (
     <div className="homepage-container">
-      <header className="dashboard-header">
-        <h2>Train Booking System</h2>
-        {user && ( // Only show user info and logout if the user is logged in
-          <div className="header-user-info">
-            <span>Welcome, <strong>{user.name}</strong>!</span>
-            <button className="logout-button" onClick={logout}>Logout</button>
-          </div>
+        {/* ... Your header and nav sections remain the same ... */}
+        <header className="dashboard-header">
+            <h2>Train Booking System</h2>
+            {user && (
+                <div className="header-user-info">
+                    <span>Welcome, <strong>{user.name}</strong>!</span>
+                    <button className="logout-button" onClick={logout}>Logout</button>
+                </div>
+            )}
+        </header>
+
+        {user && (
+            <nav className="dashboard-nav">
+                <button onClick={() => setActiveView('search')} className={activeView === 'search' ? 'active' : ''}>Search & Book</button>
+                <button onClick={() => setActiveView('bookings')} className={activeView === 'bookings' ? 'active' : ''}>My Bookings</button>
+                <button onClick={() => setActiveView('profile')} className={activeView === 'profile' ? 'active' : ''}>Profile</button>
+            </nav>
         )}
-      </header>
 
-      {user && ( // Only show the navigation if the user is logged in
-        <nav className="dashboard-nav">
-          <button onClick={() => setActiveView('search')} className={activeView === 'search' ? 'active' : ''}>
-            Search & Book
-          </button>
-          <button onClick={() => setActiveView('bookings')} className={activeView === 'bookings' ? 'active' : ''}>
-            My Bookings
-          </button>
-          <button onClick={() => setActiveView('profile')} className={activeView === 'profile' ? 'active' : ''}>
-            Profile
-          </button>
-        </nav>
-      )}
+        <main className="dashboard-content">
+            <div className="content-wrapper">
+                {renderContent()}
+            </div>
+        </main>
 
-      <main className="dashboard-content">
-        {/* NEW: Wrapper div to center the content on the page */}
-        <div className="content-wrapper">
-          {renderContent()}
-        </div>
-      </main>
-
-      {/* NEW: A simple footer to anchor the bottom of the page */}
-      <footer className="dashboard-footer">
-        <p>&copy; {new Date().getFullYear()} Train Booking System. All rights reserved. | Kanpur, Uttar Pradesh</p>
-      </footer>
+        <footer className="dashboard-footer">
+            <p>&copy; {new Date().getFullYear()} Train Booking System. All rights reserved. | Kanpur, Uttar Pradesh</p>
+        </footer>
     </div>
   );
 };

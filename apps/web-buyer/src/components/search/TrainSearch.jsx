@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { searchForTrains } from '../../services/apiClient';
+import { BookingModal } from '../bookings/BookingModal';
+import { Toast } from './SuccessToast';
 import './TrainSearch.css';
 
-export const TrainSearch = () => {
+// Accept setActiveView as a prop to enable redirection from the parent HomePage
+export const TrainSearch = ({ setActiveView }) => {
   // State for search form inputs
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -24,6 +27,12 @@ export const TrainSearch = () => {
 
   // State to track the currently expanded train details
   const [expandedTrainId, setExpandedTrainId] = useState(null);
+
+  // State for booking modal
+  const [bookingModalData, setBookingModalData] = useState(null);
+
+  // State for managing the toast notification
+  const [toast, setToast] = useState(null); // e.g., { message: 'Success!', type: 'success' }
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -60,23 +69,41 @@ export const TrainSearch = () => {
 
   // Handler to toggle the expanded view for a train
   const handleToggleDetails = (scheduleId) => {
-    // If the clicked row is already open, close it. Otherwise, open the new one.
     setExpandedTrainId(currentId => (currentId === scheduleId ? null : scheduleId));
   };
 
-  // Placeholder for the final booking action from the coach list
-  const handleFinalBook = (train, coach) => {
-    console.log("Final booking for:", {
-      train: train.trainName,
-      scheduleId: train.scheduleId,
-      coachType: coach.type,
-      price: coach.price
-    });
-    alert(`Booking process for ${coach.type} started!`);
+  // This function opens the booking modal
+  const handleOpenBookingModal = (train, coach) => {
+    setBookingModalData({ train, coach });
+  };
+
+  // Handler for when a booking is successfully created and paid for
+  const handleBookingSuccess = (response) => {
+    setBookingModalData(null); // Close the modal
+    
+    // Show the success toast
+    setToast({ message: `Booking successful! ID: ${response.bookingId}`, type: 'success' });
+
+    // Redirect to "My Bookings" page after 2 seconds
+    setTimeout(() => {
+      // Check if setActiveView is a function before calling it
+      if (typeof setActiveView === 'function') {
+        setActiveView('bookings');
+      }
+    }, 2000);
   };
 
   return (
     <div className="train-search-container">
+      {/* Conditionally render the toast notification */}
+      {toast && (
+        <Toast 
+          message={toast.message} 
+          type={toast.type} 
+          onClose={() => setToast(null)} 
+        />
+      )}
+
       <h3>Search for Trains</h3>
       <form onSubmit={handleSearch} className="search-form">
         <div className="main-search-inputs">
@@ -224,7 +251,7 @@ export const TrainSearch = () => {
                                   <div className="coach-price">₹{coach.price.toFixed(2)}</div>
                                   <button
                                     className="book-coach-button"
-                                    onClick={() => handleFinalBook(train, coach)}
+                                    onClick={() => handleOpenBookingModal(train, coach)}
                                     disabled={coach.seatsLeft <= 0}
                                   >
                                     Book
@@ -243,6 +270,14 @@ export const TrainSearch = () => {
           ))
         )}
       </div>
+      
+      {bookingModalData && (
+        <BookingModal
+          bookingData={bookingModalData}
+          onClose={() => setBookingModalData(null)}
+          onBookingSuccess={handleBookingSuccess}
+        />
+      )}
     </div>
   );
 };
