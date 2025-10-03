@@ -369,3 +369,96 @@ exports.getBookingStatus = async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch booking status.' });
     }
 };
+
+exports.getUserBookings = async (req, res) => {
+    const userInfoHeader = req.headers['x-user-info'];
+    if (!userInfoHeader) {
+        return res.status(401).json({ error: 'Not authorized, no user info provided.' });
+    }
+
+    let userInfo;
+    try {
+        userInfo = JSON.parse(userInfoHeader);
+    } catch (parseError) {
+        return res.status(400).json({ error: 'Invalid user info format.' });
+    }
+
+    if (!userInfo?.userId || !mongoose.Types.ObjectId.isValid(userInfo.userId)) {
+        return res.status(401).json({ error: 'Invalid user identity.' });
+    }
+
+    try {
+        const bookings = await Booking.find({ userId: userInfo.userId })
+            .sort({ createdAt: -1 }) // Show newest bookings first
+            .lean(); // Use .lean() for better performance as we are not modifying the docs here
+
+        res.status(200).json(bookings);
+    } catch (error) {
+        console.error("Get user bookings error:", error);
+        res.status(500).json({ error: 'Failed to fetch user bookings.' });
+    }
+};
+
+// ADD THIS NEW FUNCTION
+exports.cancelBooking = async (req, res) => {
+    const { bookingId } = req.params;
+    const userInfoHeader = req.headers['x-user-info'];
+
+    if (!userInfoHeader) {
+        return res.status(401).json({ error: 'Not authorized' });
+    }
+
+    let userInfo;
+    try {
+        userInfo = JSON.parse(userInfoHeader);
+    } catch (e) {
+        return res.status(400).json({ error: 'Invalid user info' });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+        return res.status(400).json({ error: 'Invalid bookingId.' });
+    }
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+        const booking = await Booking.findOne({ _id: bookingId, userId: userInfo.userId }).session(session);
+
+        if (!booking) {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(404).json({ error: 'Booking not found or you do not have permission to cancel it.' });
+        }
+
+        // Only confirmed bookings can be cancelled by the user
+        if (booking.status !== 'CONFIRMED') {
+            await session.abortTransaction();
+            session.endSession();
+            return res.status(409).json({ error: `Cannot cancel a booking with status: ${booking.status}.` });
+        }
+
+        // Return the seats to the schedule inventory
+        const updateOp = { $inc: { 'legs.$[leg].detailsByCoach.$[coach].seatsLeft': booking.numberOfSeats } };
+        const arrayFilters = [
+            { 'leg.startStationIndex': { $gte: booking.fromIndex, $lt: booking.toIndex } },
+            { 'coach.coachId': booking.coachId }
+        ];
+        await Schedule.updateOne({ _id: booking.scheduleId }, updateOp, { arrayFilters, session });
+
+        // Update booking status
+        booking.status = 'CANCELLED';
+        await booking.save({ session });
+
+        await session.commitTransaction();
+        session.endSession();
+
+        res.status(200).json({ message: 'Booking cancelled successfully.', booking });
+
+    } catch (error) {
+        await session.abortTransaction();
+        session.endSession();
+        console.error("Cancel booking error:", error);
+        res.status(500).json({ error: 'Failed to cancel booking.' });
+    }
+};

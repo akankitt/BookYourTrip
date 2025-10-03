@@ -1,7 +1,11 @@
 .user-bookings-container {
     padding: 2rem;
-    max-width: 900px;
+    max-width: 1200px; /* Increased max-width for more columns */
     margin: 2rem auto;
+}
+
+.table-responsive {
+    overflow-x: auto;
 }
 
 .user-bookings-container table {
@@ -14,6 +18,7 @@
     border: 1px solid #ddd;
     padding: 12px;
     text-align: left;
+    white-space: nowrap;
 }
 
 .user-bookings-container th {
@@ -21,28 +26,56 @@
 }
 
 .status {
-    padding: 0.25rem 0.5rem;
+    padding: 0.25rem 0.75rem;
     border-radius: 12px;
     color: white;
     font-size: 0.8rem;
     font-weight: bold;
+    text-transform: capitalize;
 }
 
-.status.confirmed {
-    background-color: #28a745;
-}
-.status.completed {
-    background-color: #17a2b8;
-}
-.status.cancelled {
-    background-color: #6c757d;
-}
+.status.pending, .status.reserved { background-color: #ffc107; color: #333; }
+.status.confirmed { background-color: #28a745; }
+.status.completed { background-color: #17a2b8; }
+.status.cancelled, .status.expired, .status.failed, .status.failed_seat_released { background-color: #6c757d; }
 
-.cancel-button {
-    background-color: #dc3545;
+
+.cancel-button, .pay-button {
     color: white;
     border: none;
-    padding: 0.5rem 1rem;
+    padding: 0.6rem 1rem;
     border-radius: 4px;
     cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.cancel-button { background-color: #dc3545; }
+.pay-button { background-color: #007bff; }
+
+/* Responsive table for smaller screens */
+@media screen and (max-width: 768px) {
+    .user-bookings-container thead {
+        display: none;
+    }
+    .user-bookings-container tr {
+        display: block;
+        margin-bottom: 1rem;
+        border: 1px solid #ddd;
+    }
+    .user-bookings-container td {
+        display: block;
+        text-align: right;
+        padding-left: 50%;
+        position: relative;
+        white-space: normal;
+    }
+    .user-bookings-container td::before {
+        content: attr(data-label);
+        position: absolute;
+        left: 10px;
+        width: calc(50% - 20px);
+        padding-right: 10px;
+        text-align: left;
+        font-weight: bold;
+    }
 }

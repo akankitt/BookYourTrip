@@ -7,40 +7,37 @@ export const UserBookings = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Function to fetch bookings, reusable for initial load and refresh
+  const fetchBookings = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const userBookings = await getUserBookings();
+      setBookings(userBookings || []); // Ensure bookings is always an array
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to fetch bookings.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchBookings = async () => {
-      try {
-        // Mocked response for demonstration
-        const mockBookings = [
-          { id: 'B001', train: { name: 'Express One' }, bookingDate: new Date(), seatNumbers: ['A1', 'A2'], status: 'Confirmed' },
-          { id: 'B002', train: { name: 'City Link' }, bookingDate: new Date(), seatNumbers: ['C5'], status: 'Completed' },
-          { id: 'B003', train: { name: 'Rapid Runner' }, bookingDate: new Date(), seatNumbers: ['B3'], status: 'Cancelled' },
-        ];
-        // In a real scenario, you would use:
-        // const userBookings = await getUserBookings();
-        setBookings(mockBookings);
-      } catch (err) {
-        setError(err.response?.data?.error || 'Failed to fetch bookings.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
     fetchBookings();
   }, []);
 
   const handleCancel = async (bookingId) => {
     if (window.confirm('Are you sure you want to cancel this booking?')) {
-        try {
-            // In a real scenario, you would use:
-            // await cancelBooking(bookingId);
-            setBookings(bookings.map(b => b.id === bookingId ? { ...b, status: 'Cancelled' } : b));
-        } catch (err) {
-            alert('Failed to cancel booking.');
-        }
+      try {
+        await cancelBooking(bookingId);
+        // Refresh the list of bookings after a successful cancellation
+        fetchBookings();
+      } catch (err) {
+        alert(err.response?.data?.error || 'Failed to cancel booking.');
+      }
     }
   };
 
-  if (isLoading) return <p>Loading your bookings...</p>;
+  if (isLoading) return <p className="message loading">Loading your bookings...</p>;
   if (error) return <p className="message error">{error}</p>;
 
   return (
@@ -49,34 +46,47 @@ export const UserBookings = () => {
       {bookings.length === 0 ? (
         <p>You have no bookings.</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Booking ID</th>
-              <th>Train Name</th>
-              <th>Date</th>
-              <th>Seats</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bookings.map((booking) => (
-              <tr key={booking.id}>
-                <td>{booking.id}</td>
-                <td>{booking.train?.name}</td>
-                <td>{new Date(booking.bookingDate).toLocaleDateString()}</td>
-                <td>{booking.seatNumbers.join(', ')}</td>
-                <td><span className={`status ${booking.status.toLowerCase()}`}>{booking.status}</span></td>
-                <td>
-                  {booking.status === 'Confirmed' && (
-                    <button className="cancel-button" onClick={() => handleCancel(booking.id)}>Cancel</button>
-                  )}
-                </td>
+        <div className="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Booking ID</th>
+                <th>Train ID</th>
+                <th>From</th>
+                <th>To</th>
+                <th>Date</th>
+                <th>Seats</th>
+                <th>Price</th>
+                <th>Status</th>
+                <th>Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {bookings.map((booking) => (
+                <tr key={booking._id}>
+                  <td data-label="Booking ID">{booking._id}</td>
+                  <td data-label="Train ID">{booking.trainId}</td>
+                  <td data-label="From">{booking.fromStationCode}</td>
+                  <td data-label="To">{booking.toStationCode}</td>
+                  <td data-label="Date">{new Date(booking.createdAt).toLocaleDateString()}</td>
+                  <td data-label="Seats">{booking.numberOfSeats}</td>
+                  <td data-label="Price">${booking.finalPrice.toFixed(2)}</td>
+                  <td data-label="Status">
+                    <span className={`status ${booking.status?.toLowerCase()}`}>{booking.status}</span>
+                  </td>
+                  <td data-label="Action">
+                    {booking.status === 'CONFIRMED' && (
+                      <button className="cancel-button" onClick={() => handleCancel(booking._id)}>Cancel</button>
+                    )}
+                    {booking.status === 'RESERVED' && (
+                      <button className="pay-button" onClick={() => alert('Payment functionality to be implemented.')}>Pay Now</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

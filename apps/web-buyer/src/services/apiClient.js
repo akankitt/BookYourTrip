@@ -120,8 +120,14 @@ export const createBooking = async (bookingDetails) => {
 /**
  * Fetches all bookings for the currently authenticated user.
  */
+// export const getUserBookings = async () => {
+//     const { data } = await apiClient.get('/api/user/bookings');
+//     return data; // Expected to return an array of the user's bookings
+// };
+
 export const getUserBookings = async () => {
-    const { data } = await apiClient.get('/api/user/bookings');
+    // MODIFIED LINE: Changed URL from '/api/user/bookings'
+    const { data } = await apiClient.get('/api/booking/user-bookings');
     return data; // Expected to return an array of the user's bookings
 };
 
