@@ -75,7 +75,7 @@ const processBookingJob = async (msg, channel) => {
         }
 
         booking.status = 'RESERVED';
-        booking.reservationExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+        booking.reservationExpiresAt = new Date(Date.now() + 5 * 60 * 1000);  // 5 minutes from now
         await booking.save({ session });
 
         await session.commitTransaction();
@@ -133,8 +133,18 @@ const processConfirmationJob = async (msg, channel) => {
             return;
         }
 
-        booking.status = status === 'SUCCESS' ? 'CONFIRMED' : 'FAILED';
-        booking.failureReason = status === 'SUCCESS' ? undefined : 'PAYMENT_FAILED';
+        // --- THIS LOGIC IS NOW UPDATED ---
+        if (status === 'SUCCESS') {
+            booking.status = 'CONFIRMED';
+            booking.failureReason = undefined;
+            // Unset the expiration date as it's no longer needed
+            booking.reservationExpiresAt = undefined; 
+        } else { // status === 'FAILED'
+            booking.status = 'FAILED';
+            booking.failureReason = 'PAYMENT_FAILED';
+        }
+        // -----------------------------------
+
         await booking.save();
         console.log(`[CONFIRM-WORKER] ✓ Booking ${bookingId} status updated to ${booking.status}.`);
     } catch (error) {
