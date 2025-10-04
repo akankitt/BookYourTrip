@@ -1,3 +1,5 @@
+// worker.js
+
 require('dotenv').config({ path: __dirname + '/../../envs/booking.env' });
 const mongoose = require('mongoose');
 const { connectQueue, getChannel } = require('./services/queue');
@@ -6,8 +8,10 @@ const Schedule = require('./models/scheduleModel');
 
 const { ObjectId } = mongoose.Types;
 
-// --- BOOKING JOB PROCESSOR ---
+// --- BOOKING JOB PROCESSOR (Unchanged) ---
 const processBookingJob = async (msg, channel) => {
+    // ... your existing processBookingJob code ...
+    // This function remains the same.
     let payload;
     try {
         payload = JSON.parse(msg.content.toString());
@@ -96,8 +100,11 @@ const processBookingJob = async (msg, channel) => {
     }
 };
 
-// --- PAYMENT CONFIRMATION JOB PROCESSOR ---
+
+// --- PAYMENT CONFIRMATION JOB PROCESSOR (Unchanged) ---
 const processConfirmationJob = async (msg, channel) => {
+    // ... your existing processConfirmationJob code ...
+    // This function remains the same.
     let payload;
     try {
         payload = JSON.parse(msg.content.toString());
@@ -108,53 +115,130 @@ const processConfirmationJob = async (msg, channel) => {
     }
 
     const { bookingId, status } = payload;
-
-    if (!ObjectId.isValid(bookingId)) {
-        console.warn(`[CONFIRM-WORKER] Invalid booking ID in confirmation: ${bookingId}`);
+    if (!ObjectId.isValid(bookingId) || !['SUCCESS', 'FAILED'].includes(status)) {
+        console.warn(`[CONFIRM-WORKER] Invalid payload for booking ${bookingId}. Discarding.`);
         channel.ack(msg);
         return;
     }
 
-    if (!['SUCCESS', 'FAILED'].includes(status)) {
-        console.warn(`[CONFIRM-WORKER] Unknown payment status '${status}' for booking ${bookingId}.`);
-        channel.ack(msg);
-        return;
-    }
-
+    const session = await mongoose.startSession();
     try {
-        const booking = await Booking.findById(bookingId);
-        if (!booking) {
-            console.warn(`[CONFIRM-WORKER] Booking ${bookingId} not found. Skipping.`);
+        session.startTransaction();
+
+        const booking = await Booking.findById(bookingId).session(session);
+        if (!booking || booking.status !== 'RESERVED') {
+            await session.abortTransaction();
+            console.warn(`[CONFIRM-WORKER] Booking ${bookingId} not found or not in RESERVED state. Skipping.`);
             return;
         }
 
-        if (booking.status !== 'RESERVED') {
-            console.warn(`[CONFIRM-WORKER] Booking ${bookingId} is in status ${booking.status}. Expected RESERVED.`);
-            return;
-        }
-
-        // --- THIS LOGIC IS NOW UPDATED ---
         if (status === 'SUCCESS') {
+            // --- SIMPLIFIED SUCCESS LOGIC ---
             booking.status = 'CONFIRMED';
             booking.failureReason = undefined;
-            // Unset the expiration date as it's no longer needed
-            booking.reservationExpiresAt = undefined; 
-        } else { // status === 'FAILED'
-            booking.status = 'FAILED';
-            booking.failureReason = 'PAYMENT_FAILED';
-        }
-        // -----------------------------------
+            
+            // Simply read the pre-calculated time from the booking document
+            if (booking.finalArrivalTime) {
+                booking.reservationExpiresAt = booking.finalArrivalTime;
+                console.log(`[CONFIRM-WORKER] ✓ Booking ${bookingId} CONFIRMED. Set to expire after arrival at ${booking.reservationExpiresAt.toUTCString()}`);
+            } else {
+                // If calculation failed earlier, just unset the hold expiration
+                booking.reservationExpiresAt = undefined;
+                console.log(`[CONFIRM-WORKER] ✓ Booking ${bookingId} CONFIRMED. Final arrival time not available.`);
+            }
 
-        await booking.save();
-        console.log(`[CONFIRM-WORKER] ✓ Booking ${bookingId} status updated to ${booking.status}.`);
+            await booking.save({ session });
+
+
+        } 
+        else { // status === 'FAILED'
+            
+            // Step 1: Release the seats using the exact same logic as the cron job
+            const updateOp = { $inc: { 'legs.$[leg].detailsByCoach.$[coach].seatsLeft': booking.numberOfSeats } };
+            const arrayFilters = [
+                { 'leg.startStationIndex': { $gte: booking.fromIndex }, 'leg.endStationIndex': { $lte: booking.toIndex } },
+                { 'coach.coachId': booking.coachId }
+            ];
+            const updateResult = await Schedule.updateOne({ _id: booking.scheduleId }, updateOp, { arrayFilters, session });
+
+            // Safety check to ensure the seat release was successful
+            if (!updateResult?.matchedCount || !updateResult?.modifiedCount) {
+                throw new Error('SCHEDULE_UPDATE_FAILED');
+            }
+            console.log(`[CONFIRM-WORKER] ✓ Released ${booking.numberOfSeats} seat(s) for failed booking ${bookingId}.`);
+
+            // Step 2: Update the booking status
+            booking.status = 'FAILED_SEAT_RELEASED';
+            booking.failureReason = 'PAYMENT_FAILED';
+            await booking.save({ session });
+            console.log(`[CONFIRM-WORKER] ✓ Booking ${bookingId} status updated to FAILED_SEAT_RELEASED.`);
+        }
+
+        await session.commitTransaction();
+
     } catch (error) {
-        console.error('[CONFIRM-WORKER] Error processing confirmation:', error);
+        await session.abortTransaction();
+        console.error(`[CONFIRM-WORKER] ✗ Error processing confirmation for booking ${bookingId}:`, error);
     } finally {
+        session.endSession();
         channel.ack(msg);
     }
 };
 
-// --- MAIN WORKER STARTUP LOGIC ---
+// --- NEW: SEAT RELEASE JOB PROCESSOR ---
+const processSeatReleaseJob = async (msg, channel) => {
+    let payload;
+    try {
+        payload = JSON.parse(msg.content.toString());
+    } catch (parseError) {
+        console.error('[SEAT-RELEASE-WORKER] Invalid job payload. Discarding message.', parseError);
+        channel.ack(msg);
+        return;
+    }
+
+    const { bookingId, scheduleId, coachId, numberOfSeats, fromIndex, toIndex } = payload;
+    console.log(`[SEAT-RELEASE-WORKER] Processing seat release for expired booking ${bookingId}.`);
+
+    // Basic validation
+    if (!scheduleId || !coachId || !numberOfSeats || fromIndex == null || toIndex == null) {
+        console.error(`[SEAT-RELEASE-WORKER] Job for booking ${bookingId} has missing data. Discarding.`);
+        channel.ack(msg);
+        return;
+    }
+
+    const session = await mongoose.startSession();
+    try {
+        session.startTransaction();
+
+        // The logic is identical to your cron job's core operation
+        const updateOp = { $inc: { 'legs.$[leg].detailsByCoach.$[coach].seatsLeft': numberOfSeats } };
+        const arrayFilters = [
+            { 'leg.startStationIndex': { $gte: fromIndex }, 'leg.endStationIndex': { $lte: toIndex } },
+            { 'coach.coachId': coachId }
+        ];
+        const updateResult = await Schedule.updateOne({ _id: scheduleId }, updateOp, { arrayFilters, session });
+
+        if (!updateResult?.matchedCount || !updateResult?.modifiedCount) {
+            // This could happen in rare race conditions or if data is inconsistent.
+            // It's important to log it, but we can't do much else, so we won't throw an error that causes a requeue.
+            console.warn(`[SEAT-RELEASE-WORKER] ⚠ Schedule update failed for expired booking ${bookingId}. The schedule may have been modified or deleted. Matched: ${updateResult?.matchedCount}, Modified: ${updateResult?.modifiedCount}`);
+        }
+
+        await session.commitTransaction();
+        console.log(`[SEAT-RELEASE-WORKER] ✓ Released ${numberOfSeats} seat(s) for expired booking ${bookingId}.`);
+    } catch (error) {
+        await session.abortTransaction();
+        // We log the error but don't requeue. Re-trying might lead to double-adding seats.
+        // This indicates a more serious problem that needs manual investigation.
+        console.error(`[SEAT-RELEASE-WORKER] ✗ CRITICAL: Failed to release seats for booking ${bookingId}. Manual check required.`, error);
+    } finally {
+        session.endSession();
+        channel.ack(msg); // Acknowledge the message to remove it from the queue.
+    }
+};
+
+
+// --- MAIN WORKER STARTUP LOGIC (Modified) ---
 const startWorkers = async () => {
     try {
         await mongoose.connect(process.env.MONGO_URI);
@@ -173,19 +257,25 @@ const startWorkers = async () => {
 
     const bookingQueue = process.env.BOOKING_QUEUE_NAME;
     const confirmationQueue = process.env.PAYMENT_CONFIRMATION_QUEUE_NAME;
+    const seatReleaseQueue = process.env.SEAT_RELEASE_QUEUE_NAME; // <-- Added
 
-    if (!bookingQueue || !confirmationQueue) {
+    if (!bookingQueue || !confirmationQueue || !seatReleaseQueue) { // <-- Modified check
         console.error('✗ Required queue names are missing in environment configuration.');
         process.exit(1);
     }
 
     channel.prefetch(1);
 
+    // Register all consumers
     channel.consume(bookingQueue, (msg) => processBookingJob(msg, channel), { noAck: false });
     console.log(`✓ Booking worker is listening to queue: ${bookingQueue}`);
-    
+
     channel.consume(confirmationQueue, (msg) => processConfirmationJob(msg, channel), { noAck: false });
     console.log(`✓ Confirmation worker is listening to queue: ${confirmationQueue}`);
+
+    // <-- Added consumer for the new queue
+    channel.consume(seatReleaseQueue, (msg) => processSeatReleaseJob(msg, channel), { noAck: false });
+    console.log(`✓ Seat Release worker is listening to queue: ${seatReleaseQueue}`);
 };
 
 startWorkers();

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Booking = require('../models/bookingModel');
 const Schedule = require('../models/scheduleModel');
+const Train = require('../models/trainModel'); // --- THIS IS THE FIX ---
 const { sendToQueue } = require('../services/queue');
 const axios = require('axios');
 
@@ -139,6 +140,29 @@ exports.createBooking = async (req, res) => {
         return res.status(500).json({ error: 'Unable to determine base price for journey.' });
     }
 
+    // --- ADD THIS NEW LOGIC BEFORE CREATING THE BOOKING PAYLOAD ---
+    let calculatedArrivalTime;
+    try {
+        const train = await Train.findById(trainId).lean();
+        if (!train) throw new Error('Train not found for arrival time calculation.');
+
+        const arrivalStop = train.stops.find(stop => stop.index === toIndex);
+        if (!arrivalStop || !arrivalStop.arrivalTime) throw new Error('Arrival stop not found.');
+
+        const arrivalDateTime = new Date(schedule.date);
+        const [hours, minutes] = arrivalStop.arrivalTime.split(':').map(Number);
+        const dayOffset = arrivalStop.dayOffset || 0;
+
+        arrivalDateTime.setUTCHours(hours, minutes, 0, 0);
+        arrivalDateTime.setUTCDate(arrivalDateTime.getUTCDate() + dayOffset);
+        calculatedArrivalTime = arrivalDateTime;
+    } catch (calcError) {
+        console.error('Failed to calculate final arrival time during booking creation:', calcError);
+        // Decide if this should be a critical error or not. 
+        // For now, we'll allow the booking to proceed without it.
+    }
+    // -----------------------------------------------------------------
+
     const roundedBasePricePerSeat = toCurrency(basePricePerSeat);
 
     let pricingData;
@@ -186,6 +210,7 @@ exports.createBooking = async (req, res) => {
             basePricePerSeat: Number(roundedBasePricePerSeat),
             unitPrice: Number(roundedUnitPrice),
             finalPrice: Number(normalizedFinalPrice),
+            finalArrivalTime: calculatedArrivalTime ,
             status: 'PENDING'
         };
 

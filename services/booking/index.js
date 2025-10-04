@@ -5,7 +5,6 @@ const mongoose = require('mongoose');
 const { connectQueue } = require('./services/queue');
 const verifyInternalRequest = require('./middlewares/verifyInternalRequest');
 const bookingRoutes = require('./routes/bookingRoutes');
-const cleanupJob = require('./jobs/cleanupJob');
 
 const app = express();
 app.use(morgan('dev'));
@@ -20,8 +19,7 @@ const startApiServer = async () => {
         console.error('✗ API Server failed to connect to DB or Queue.', error);
         process.exit(1);
     }
-    
-    cleanupJob.start();
+      
     app.use(verifyInternalRequest);
     app.use('/', bookingRoutes);
     app.get('/health', (req, res) => res.status(200).json({ status: 'UP' }));
