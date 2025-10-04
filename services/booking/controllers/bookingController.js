@@ -395,8 +395,13 @@ exports.getBookingStatus = async (req, res) => {
     }
 };
 
-exports.getUserBookings = async (req, res) => {
+
+// ...existing code...
+
+exports.cancelBooking = async (req, res) => {
+    const { bookingId } = req.params;
     const userInfoHeader = req.headers['x-user-info'];
+
     if (!userInfoHeader) {
         return res.status(401).json({ error: 'Not authorized, no user info provided.' });
     }
@@ -408,82 +413,96 @@ exports.getUserBookings = async (req, res) => {
         return res.status(400).json({ error: 'Invalid user info format.' });
     }
 
-    if (!userInfo?.userId || !mongoose.Types.ObjectId.isValid(userInfo.userId)) {
+    if (!userInfo?.userId || !ObjectId.isValid(userInfo.userId)) {
         return res.status(401).json({ error: 'Invalid user identity.' });
     }
 
-    try {
-        const bookings = await Booking.find({ userId: userInfo.userId })
-            .sort({ createdAt: -1 }) // Show newest bookings first
-            .lean(); // Use .lean() for better performance as we are not modifying the docs here
-
-        res.status(200).json(bookings);
-    } catch (error) {
-        console.error("Get user bookings error:", error);
-        res.status(500).json({ error: 'Failed to fetch user bookings.' });
-    }
-};
-
-// ADD THIS NEW FUNCTION
-exports.cancelBooking = async (req, res) => {
-    const { bookingId } = req.params;
-    const userInfoHeader = req.headers['x-user-info'];
-
-    if (!userInfoHeader) {
-        return res.status(401).json({ error: 'Not authorized' });
-    }
-
-    let userInfo;
-    try {
-        userInfo = JSON.parse(userInfoHeader);
-    } catch (e) {
-        return res.status(400).json({ error: 'Invalid user info' });
-    }
-
-    if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+    if (!ObjectId.isValid(bookingId)) {
         return res.status(400).json({ error: 'Invalid bookingId.' });
     }
 
-    const session = await mongoose.startSession();
-    session.startTransaction();
+    if (!process.env.SEAT_RELEASE_QUEUE_NAME) {
+        console.error('SEAT_RELEASE_QUEUE_NAME env variable is not set.');
+        return res.status(500).json({ error: 'Cancellation service not configured.' });
+    }
 
+    const session = await mongoose.startSession();
     try {
-        const booking = await Booking.findOne({ _id: bookingId, userId: userInfo.userId }).session(session);
+        session.startTransaction();
+
+        // Find and validate the booking
+        const booking = await Booking.findOne({
+            _id: bookingId,
+            userId: userInfo.userId,
+        }).session(session);
 
         if (!booking) {
             await session.abortTransaction();
-            session.endSession();
-            return res.status(404).json({ error: 'Booking not found or you do not have permission to cancel it.' });
+            return res.status(404).json({ error: 'Booking not found or you do not have permission to view it.' });
         }
 
-        // Only confirmed bookings can be cancelled by the user
+        // Only confirmed bookings can be cancelled
         if (booking.status !== 'CONFIRMED') {
             await session.abortTransaction();
-            session.endSession();
-            return res.status(409).json({ error: `Cannot cancel a booking with status: ${booking.status}.` });
+            return res.status(409).json({ 
+                error: `Booking cannot be cancelled. Current status: ${booking.status}. Only CONFIRMED bookings can be cancelled.` 
+            });
         }
 
-        // Return the seats to the schedule inventory
-        const updateOp = { $inc: { 'legs.$[leg].detailsByCoach.$[coach].seatsLeft': booking.numberOfSeats } };
-        const arrayFilters = [
-            { 'leg.startStationIndex': { $gte: booking.fromIndex, $lt: booking.toIndex } },
-            { 'coach.coachId': booking.coachId }
-        ];
-        await Schedule.updateOne({ _id: booking.scheduleId }, updateOp, { arrayFilters, session });
+        // Check if booking is already expired (past arrival time)
+        if (booking.finalArrivalTime && new Date() > booking.finalArrivalTime) {
+            await session.abortTransaction();
+            return res.status(409).json({ 
+                error: 'Booking cannot be cancelled as the journey has already been completed.' 
+            });
+        }
 
-        // Update booking status
+        // Calculate cancellation penalty: min(unitPrice, 200) * numberOfSeats
+        // Use the correct fields from the model: unitPrice, basePricePerSeat as fallback
+        const basePrice = booking.unitPrice || booking.basePricePerSeat || 0;
+        const penaltyPerSeat = Math.min(basePrice, 200);
+        const totalPenalty = penaltyPerSeat * booking.numberOfSeats;
+        const refundAmount = Math.max(booking.finalPrice - totalPenalty, 0);
+
+        // Update booking with cancellation details
         booking.status = 'CANCELLED';
+        booking.cancellationDate = new Date();
+        booking.cancellationPenalty = totalPenalty;
+        booking.refundAmount = refundAmount;
+        booking.reservationExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
+
         await booking.save({ session });
 
-        await session.commitTransaction();
-        session.endSession();
+        // Send to seat release queue for processing
+        const seatReleasePayload = {
+            bookingId: booking._id,
+            scheduleId: booking.scheduleId,
+            coachId: booking.coachId,
+            numberOfSeats: booking.numberOfSeats,
+            fromIndex: booking.fromIndex,
+            toIndex: booking.toIndex,
+            reason: 'CANCELLATION'
+        };
 
-        res.status(200).json({ message: 'Booking cancelled successfully.', booking });
+        sendToQueue(process.env.SEAT_RELEASE_QUEUE_NAME, seatReleasePayload);
+        console.log(`[API] Booking ${booking._id} cancelled and sent to seat release queue.`);
+
+        await session.commitTransaction();
+
+        return res.status(200).json({
+            message: 'Booking cancelled successfully.',
+            bookingId: booking._id,
+            status: 'CANCELLED',
+            cancellationPenalty: totalPenalty,
+            refundAmount: refundAmount,
+            originalAmount: booking.finalPrice
+        });
 
     } catch (error) {
         await session.abortTransaction();
+        console.error(`[API] Failed to cancel booking ${bookingId}:`, error);
+        return res.status(500).json({ error: 'Failed to process cancellation request.' });
+    } finally {
         session.endSession();
-        console.error("Cancel booking error:", error);
-        res.status(500).json({ error: 'Failed to cancel booking.' });
     }
 };

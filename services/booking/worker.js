@@ -185,7 +185,7 @@ const processConfirmationJob = async (msg, channel) => {
     }
 };
 
-// --- NEW: SEAT RELEASE JOB PROCESSOR ---
+// Update the processSeatReleaseJob function to handle cancellations:
 const processSeatReleaseJob = async (msg, channel) => {
     let payload;
     try {
@@ -196,12 +196,14 @@ const processSeatReleaseJob = async (msg, channel) => {
         return;
     }
 
-    const { bookingId, scheduleId, coachId, numberOfSeats, fromIndex, toIndex } = payload;
-    console.log(`[SEAT-RELEASE-WORKER] Processing seat release for expired booking ${bookingId}.`);
+    const { bookingId, scheduleId, coachId, numberOfSeats, fromIndex, toIndex, reason } = payload;
+    const logPrefix = reason === 'CANCELLATION' ? '[CANCELLATION-WORKER]' : '[SEAT-RELEASE-WORKER]';
+    
+    console.log(`${logPrefix} Processing seat release for booking ${bookingId}. Reason: ${reason || 'EXPIRATION'}`);
 
     // Basic validation
     if (!scheduleId || !coachId || !numberOfSeats || fromIndex == null || toIndex == null) {
-        console.error(`[SEAT-RELEASE-WORKER] Job for booking ${bookingId} has missing data. Discarding.`);
+        console.error(`${logPrefix} Job for booking ${bookingId} has missing data. Discarding.`);
         channel.ack(msg);
         return;
     }
@@ -210,7 +212,7 @@ const processSeatReleaseJob = async (msg, channel) => {
     try {
         session.startTransaction();
 
-        // The logic is identical to your cron job's core operation
+        // Release seats using the same logic
         const updateOp = { $inc: { 'legs.$[leg].detailsByCoach.$[coach].seatsLeft': numberOfSeats } };
         const arrayFilters = [
             { 'leg.startStationIndex': { $gte: fromIndex }, 'leg.endStationIndex': { $lte: toIndex } },
@@ -219,21 +221,27 @@ const processSeatReleaseJob = async (msg, channel) => {
         const updateResult = await Schedule.updateOne({ _id: scheduleId }, updateOp, { arrayFilters, session });
 
         if (!updateResult?.matchedCount || !updateResult?.modifiedCount) {
-            // This could happen in rare race conditions or if data is inconsistent.
-            // It's important to log it, but we can't do much else, so we won't throw an error that causes a requeue.
-            console.warn(`[SEAT-RELEASE-WORKER] ⚠ Schedule update failed for expired booking ${bookingId}. The schedule may have been modified or deleted. Matched: ${updateResult?.matchedCount}, Modified: ${updateResult?.modifiedCount}`);
+            console.warn(`${logPrefix} ⚠ Schedule update failed for booking ${bookingId}. The schedule may have been modified or deleted. Matched: ${updateResult?.matchedCount}, Modified: ${updateResult?.modifiedCount}`);
+        }
+
+        // If this is a cancellation, update booking status to reflect seat release completion
+        if (reason === 'CANCELLATION' && ObjectId.isValid(bookingId)) {
+            const booking = await Booking.findById(bookingId).session(session);
+            if (booking && booking.status === 'CANCELLED') {
+                booking.status = 'CANCELLED_SEAT_RELEASED';
+                await booking.save({ session });
+                console.log(`${logPrefix} ✓ Updated booking ${bookingId} status to CANCELLED_SEAT_RELEASED.`);
+            }
         }
 
         await session.commitTransaction();
-        console.log(`[SEAT-RELEASE-WORKER] ✓ Released ${numberOfSeats} seat(s) for expired booking ${bookingId}.`);
+        console.log(`${logPrefix} ✓ Released ${numberOfSeats} seat(s) for booking ${bookingId}.`);
     } catch (error) {
         await session.abortTransaction();
-        // We log the error but don't requeue. Re-trying might lead to double-adding seats.
-        // This indicates a more serious problem that needs manual investigation.
-        console.error(`[SEAT-RELEASE-WORKER] ✗ CRITICAL: Failed to release seats for booking ${bookingId}. Manual check required.`, error);
+        console.error(`${logPrefix} ✗ CRITICAL: Failed to release seats for booking ${bookingId}. Manual check required.`, error);
     } finally {
         session.endSession();
-        channel.ack(msg); // Acknowledge the message to remove it from the queue.
+        channel.ack(msg);
     }
 };
 

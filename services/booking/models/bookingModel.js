@@ -22,11 +22,14 @@ const BookingSchema = new Schema({
     unitPrice: { type: Number, min: 0 },
     finalPrice: { type: Number, required: true, min: 0 },
     pricingBreakdown: { type: PricingBreakdownSchema },
-    status: { type: String, enum: ['PENDING', 'RESERVED', 'CONFIRMED', 'FAILED', 'EXPIRED', 'CANCELLED' , 'FAILED_SEAT_RELEASED'], default: 'PENDING' },
+    status: { type: String, enum: ['PENDING', 'RESERVED', 'CONFIRMED', 'FAILED', 'EXPIRED', 'CANCELLED' , 'FAILED_SEAT_RELEASED' , 'CANCELLED_SEAT_RELEASED'], default: 'PENDING' },
     finalArrivalTime: { type: Date }, // <-- ADD THIS NEW FIELD
     reservationExpiresAt: { type: Date },
     paymentIntentId: { type: String },
-    failureReason: { type: String }
+    failureReason: { type: String },
+    cancellationDate: { type: Date },
+    cancellationPenalty: { type: Number, min: 0 },
+    refundAmount: { type: Number, min: 0 },
 }, { timestamps: true });
 
 BookingSchema.index({ status: 1, reservationExpiresAt: 1 });
