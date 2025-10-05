@@ -1,15 +1,25 @@
+/* --- Original Styles --- */
 .train-search-container {
     padding: 2rem;
     max-width: 900px;
     margin: 2rem auto;
+    background-color: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .search-form {
+    display: flex;
+    flex-direction: column; /* Changed to column to stack main inputs and filters */
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.main-search-inputs {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1rem;
+    gap: 1.5rem;
     align-items: end;
-    margin-bottom: 2rem;
 }
 
 .form-group {
@@ -27,22 +37,28 @@
     padding: 0.75rem;
     border: 1px solid #ccc;
     border-radius: 4px;
+    font-size: 1rem;
 }
 
-.search-form button {
+.search-button {
     background-color: #28a745;
     color: white;
-    padding: 0.75rem;
+    padding: 0.85rem;
     border: none;
     border-radius: 4px;
     cursor: pointer;
-    height: fit-content;
+    font-size: 1.1rem;
+    font-weight: bold;
+}
+
+.search-button:hover{
+    background-color: #0c8629;
 }
 
 .search-results table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 2rem;
+    margin-top: 1rem; /* Adjusted from 2rem */
 }
 
 .search-results th, .search-results td {
@@ -62,4 +78,202 @@
     padding: 0.5rem 1rem;
     border-radius: 4px;
     cursor: pointer;
+}
+
+/* --- New Integrated Styles for Filters --- */
+
+.filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    align-items: center;
+    background-color: #f8f9fa;
+    padding: 1rem 1.5rem;
+    border-radius: 6px;
+    border: 1px solid #dee2e6;
+}
+
+.filter-options .form-group {
+    flex: 1; /* Allow the select dropdown to grow */
+    min-width: 200px;
+}
+
+.filter-options select {
+    padding: 0.75rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 1rem;
+    width: 100%;
+}
+
+.checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 28px; /* Aligns checkboxes with inputs/selects that have labels */
+}
+
+.checkbox-group label {
+    margin-bottom: 0;
+    font-weight: normal;
+    color: #495057;
+    cursor: pointer;
+}
+
+.checkbox-group input[type="checkbox"] {
+    width: auto;
+    cursor: pointer;
+    transform: scale(1.2); /* Make checkbox slightly larger */
+}
+
+/* Styles for Date Group Headers in Results */
+.date-group {
+    margin-top: 2rem;
+}
+
+.date-group h4 {
+    background-color: #e9ecef;
+    padding: 0.75rem 1rem;
+    border-radius: 5px;
+    color: #495057;
+    margin-bottom: 1rem;
+}
+
+/* Styles for Train Info in Table Cell */
+.train-name {
+    font-weight: bold;
+}
+.train-number {
+    font-size: 0.9rem;
+    color: #6c757d;
+}
+
+.sort-options {
+  display: flex; /* Changed to flex for more controlled alignment */
+  align-items: flex-end; /* Align items to the bottom */
+  gap: 1rem; /* Reduced gap slightly */
+  background-color: #f0f3f6; /* Lighter background for less prominence */
+  padding: 0.8rem 1.2rem; /* Reduced padding */
+  border-radius: 6px;
+  border: 1px solid #e0e4e8; /* Lighter border */
+  margin-top: 1.5rem; /* Add some space above it */
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.05); /* Subtle inner shadow */
+}
+
+.sort-options .form-group {
+  flex-grow: 1; /* Allow select fields to take available space */
+  margin-bottom: 0; /* Remove bottom margin from form groups within sort-options */
+}
+
+.sort-options label {
+    font-size: 0.9rem; /* Smaller label font */
+    color: #6c757d; /* Muted label color */
+    margin-bottom: 0.3rem; /* Reduce label spacing */
+}
+
+.sort-options select {
+    padding: 0.6rem 0.8rem; /* Smaller padding for selects */
+    font-size: 0.95rem; /* Slightly smaller font in selects */
+    border-color: #ced4da; /* Lighter border for selects */
+}
+
+
+/* --- MODIFIED: Apply Sort Button (Smaller and less flashy) --- */
+.resort-button {
+  background-color: #6c7784; /* A more subdued, greyish blue */
+  color: rgb(255, 255, 255);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  height: fit-content;
+  font-weight: 500;
+  font-size: 0.9rem; /* Smaller font size */
+  transition: background-color 0.2s ease;
+  white-space: nowrap; /* Prevent text from wrapping */
+}
+.resort-button:hover {
+  background-color: #5a6268; /* Slightly darker on hover */
+}
+
+
+/* --- ADD THESE NEW STYLES TO YOUR TrainSearch.css FILE --- */
+
+.view-details-button {
+  background-color: #007bff;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  transition: background-color 0.2s;
+}
+
+.view-details-button:hover {
+  background-color: #0056b3;
+}
+
+/* Styles for the expandable row */
+.coach-details-row {
+  background-color: #f8f9fa; /* A slightly different background to stand out */
+}
+
+/* Remove padding from the cell to allow the inner container to control spacing */
+.coach-details-row td {
+  padding: 0;
+  border: 0;
+}
+
+.coach-details-container {
+  padding: 1rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem; /* Space between each coach item */
+  border-top: 1px solid #dee2e6; /* A subtle separator line */
+  box-shadow: inset 0 4px 8px -4px rgba(0,0,0,0.08); /* Inner shadow for depth */
+}
+
+/* Styles for each coach item in the list */
+.coach-item {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr 1fr 1fr; /* 5-column layout */
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background-color: #ffffff;
+  border: 1px solid #e9ecef;
+  border-radius: 5px;
+}
+
+.coach-type {
+  font-weight: 600;
+  color: #343a40;
+}
+
+.coach-availability {
+  color: #28a745; /* Green for positive info */
+  font-weight: 500;
+}
+
+.coach-price {
+  font-weight: bold;
+  font-size: 1.1rem;
+  color: #0056b3;
+}
+
+.book-coach-button {
+  background-color: #28a745;
+  color: white;
+  border: none;
+  padding: 0.5rem 1.2rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 500;
+  justify-self: end; /* Align button to the right of its grid cell */
+}
+
+.book-coach-button:disabled {
+    background-color: #a0a0a0;
+    cursor: not-allowed;
 }

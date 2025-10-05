@@ -7,13 +7,23 @@ function App() {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
-    return <div className="App"><p className="message loading">Loading Application...</p></div>;
+    return (
+      <div className="loading-container">
+        <p>Loading Application...</p>
+      </div>
+    );
   }
 
   return (
-    <div className="App">
-      {user ? <HomePage /> : <Auth />}
-    </div>
+    <>
+      {user ? (
+        <HomePage />
+      ) : (
+        <div className="auth-container">
+          <Auth />
+        </div>
+      )}
+    </>
   );
 }
 

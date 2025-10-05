@@ -1,13 +1,20 @@
-/* General App Layout */
-.App {
-  max-width: 800px;
-  margin: 40px auto;
-  padding: 20px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  background-color: #f4f7f9;
+.loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  width: 100%;
+  font-size: 1.5rem;
+}
+
+/* This class is now ONLY for the authentication component wrapper */
+.auth-container {
+  max-width: 450px;
+  margin: 10vh auto; /* Center vertically and horizontally */
+  padding: 2rem;
+  background-color: #ffffff;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  color: #333;
 }
 
 h1, h2 {
@@ -57,9 +64,9 @@ button {
   transition: background-color 0.2s ease-in-out;
 }
 
-button:hover {
+/* button:hover {
   background-color: #0056b3;
-}
+} */
 
 button:disabled {
   background-color: #a0c7ff;

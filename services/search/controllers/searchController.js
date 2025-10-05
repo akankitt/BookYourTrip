@@ -21,7 +21,7 @@ const calculateDuration = (fromStop, toStop) => {
 // --- The New, Enhanced Search Controller ---
 exports.findJourneys = async (req, res) => {
     try {
-        const { from, to, date, dateRange, acOnly, availableOnly } = req.query;
+        const { from, to, date, dateRange, acOnly, availableOnly, sortBy = 'departure', sortOrder = 'asc' } = req.query;
 
         if (!from || !to || !date) {
             return res.status(400).json({ success: false, error: 'Missing required parameters: from, to, date.' });
@@ -125,18 +125,33 @@ exports.findJourneys = async (req, res) => {
                     scheduleId: schedule._id,
                     trainNumber: train.number,
                     trainName: train.name,
-                    from: { stationCode: fromStop.code, departureTime: fromStop.departureTime, dayOffset: fromStop.dayOffset || 0 },
-                    to: { stationCode: toStop.code, arrivalTime: toStop.arrivalTime, dayOffset: toStop.dayOffset || 0 },
+                    from: { stationCode: fromStop.code, departureTime: fromStop.departureTime, dayOffset: fromStop.dayOffset || 0, index: fromStop.index },
+                    to: { stationCode: toStop.code, arrivalTime: toStop.arrivalTime, dayOffset: toStop.dayOffset || 0, index: toStop.index },
                     journeyDuration: journeyDuration,
                     journeyDurationFormatted: formatDuration(journeyDuration),
                     coaches: journeyCoaches,
                 });
             }
         }
-        
-        // Sort trains within each day by departure time
+
         for (const date in resultsByDate) {
-            resultsByDate[date].sort((a, b) => a.from.departureTime.localeCompare(b.from.departureTime));
+            resultsByDate[date].sort((a, b) => {
+                let comparison = 0;
+                switch (sortBy) {
+                    case 'arrival':
+                        comparison = a.to.arrivalTime.localeCompare(b.to.arrivalTime);
+                        break;
+                    case 'duration':
+                        comparison = a.journeyDuration - b.journeyDuration;
+                        break;
+                    case 'departure':
+                    default:
+                        comparison = a.from.departureTime.localeCompare(b.from.departureTime);
+                        break;
+                }
+                // Apply sort order
+                return sortOrder === 'asc' ? comparison : -comparison;
+            });
         }
 
         res.status(200).json({
