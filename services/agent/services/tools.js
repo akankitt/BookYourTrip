@@ -4,10 +4,77 @@ const axios = require('axios');
 const internalApiClient = axios.create();
 internalApiClient.defaults.headers.common['x-internal-secret'] = process.env.INTERNAL_API_SECRET;
 
+// --- THIS IS THE FIX ---
+// Add an interceptor to inject the x-user-info header if userInfo is provided in the request config.
+internalApiClient.interceptors.request.use(config => {
+    if (config.userInfo) {
+        config.headers['x-user-info'] = JSON.stringify(config.userInfo);
+    }
+    return config;
+}, error => {
+    return Promise.reject(error);
+});
+
+
+// --- Helper functions to sanitize LLM output ---
+const unwrapValue = (value) => {
+    if (value === null || value === undefined) return value;
+    if (typeof value === 'object') {
+        if ('stringValue' in value) return unwrapValue(value.stringValue);
+        if ('numberValue' in value) return unwrapValue(value.numberValue);
+    }
+    return value;
+};
+
+const ensureNonEmptyString = (value, fieldName) => {
+    const unwrapped = unwrapValue(value);
+    const stringValue = (typeof unwrapped === 'string' ? unwrapped : unwrapped?.toString?.())?.trim();
+    if (!stringValue) {
+        throw new Error(`${fieldName} must be a non-empty string.`);
+    }
+    return stringValue;
+};
+
+const ensureInteger = (value, fieldName) => {
+    const unwrapped = unwrapValue(value);
+    const numeric = Number(unwrapped);
+    if (!Number.isInteger(numeric)) {
+        throw new Error(`${fieldName} must be an integer.`);
+    }
+    return numeric;
+};
+
+// --- A NEW HELPER to find previous search results in the history ---
+const findPreviousSearchResult = (history, trainNumber, coachType) => {
+    // Search history backwards to find the most recent tool result from search_trains
+    for (let i = history.length - 1; i >= 0; i--) {
+        const turn = history[i];
+        if (turn.role === 'function' && turn.parts[0].functionResponse?.name === 'search_trains') {
+            try {
+                const searchResults = JSON.parse(turn.parts[0].functionResponse.response.content);
+                // Find the specific train the user is likely referring to
+                const targetTrain = searchResults.find(t => t.trainNumber === trainNumber);
+                if (targetTrain) {
+                    // Find the specific coach
+                    const targetCoach = targetTrain.coaches.find(c => c.type.toLowerCase().includes(coachType.toLowerCase()));
+                    if (targetCoach) {
+                        // Return the critical internal data block plus the specific coachId
+                        return { ...targetTrain._internal, coachId: targetCoach.coachId };
+                    }
+                }
+            } catch (e) {
+                console.error("Error parsing previous search result from history:", e);
+            }
+        }
+    }
+    return null; // Return null if no context is found
+};
+
+
 const tools = [
     {
         name: 'search_trains',
-        description: 'Searches for train journeys between two stations on a given date. Use this to find available trains, their prices, and schedules before attempting to book.',
+        description: 'Searches for train journeys between two stations on a given date. This is the first step to find available trains, their prices, and all the necessary IDs for booking.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -17,91 +84,60 @@ const tools = [
             },
             required: ['from', 'to', 'date'],
         },
-        execute: async (args) => {
-            console.log(`[AGENT-TOOL] Executing search_trains with args:`, args);
+        execute: async (args, userInfo) => {
+            console.log(`[AGENT-TOOL] Executing search_trains with raw args:`, args);
             try {
-                if (!process.env.SEARCH_SERVICE_URL) {
-                    throw new Error('SEARCH_SERVICE_URL env variable is not configured.');
-                }
-
                 const params = {
-                    from: args.from?.toUpperCase?.() || args.from,
-                    to: args.to?.toUpperCase?.() || args.to,
-                    date: args.date,
+                    from: ensureNonEmptyString(args.from, 'from').toUpperCase(),
+                    to: ensureNonEmptyString(args.to, 'to').toUpperCase(),
+                    date: ensureNonEmptyString(args.date, 'date'),
                 };
+                console.log(`[AGENT-TOOL] Sanitized params for search-service:`, params);
 
                 const response = await internalApiClient.get(`${process.env.SEARCH_SERVICE_URL}/`, { params });
-                const data = response?.data;
-
-                if (!data?.success) {
-                    const message = data?.error || 'Search service returned an unexpected payload.';
-                    return `Error: ${message}`;
-                }
-
-                const journeys = [];
-                const resultsByDate = data.resultsByDate || {};
-
-                for (const [journeyDate, journeysForDate] of Object.entries(resultsByDate)) {
-                    if (!Array.isArray(journeysForDate)) continue;
-
-                    for (const journey of journeysForDate) {
-                        const coachSummaries = Array.isArray(journey.coaches)
-                            ? journey.coaches.map((coach) => ({
-                                coachId: coach.coachId,
-                                type: coach.type,
-                                seatsLeft: coach.seatsLeft,
-                                totalSeats: coach.totalSeats,
-                                price: coach.price,
-                            }))
-                            : [];
-
-                        journeys.push({
-                            journeyDate,
-                            trainId: journey.trainId,
-                            trainNumber: journey.trainNumber,
-                            trainName: journey.trainName,
-                            departure: {
-                                stationCode: journey.from?.stationCode,
-                                time: journey.from?.departureTime,
-                                dayOffset: journey.from?.dayOffset,
-                            },
-                            arrival: {
-                                stationCode: journey.to?.stationCode,
-                                time: journey.to?.arrivalTime,
-                                dayOffset: journey.to?.dayOffset,
-                            },
-                            durationMinutes: journey.journeyDuration,
-                            durationFormatted: journey.journeyDurationFormatted,
-                            coaches: coachSummaries,
-                            _internal: {
-                                scheduleId: journey.scheduleId,
-                                trainId: journey.trainId,
-                                fromIndex: journey.from?.index,
-                                toIndex: journey.to?.index,
-                            },
-                        });
+                
+                const simplifiedResults = (response.data.resultsByDate[params.date] || []).map(t => ({
+                    trainName: t.trainName,
+                    trainNumber: t.trainNumber,
+                    departureTime: t.from.departureTime,
+                    arrivalTime: t.to.arrivalTime,
+                    durationFormatted: t.journeyDurationFormatted,
+                    coaches: t.coaches.map(c => ({
+                        type: c.type,
+                        seatsAvailable: c.seatsLeft,
+                        basePrice: c.price,
+                        coachId: c.coachId
+                    })),
+                    _internal: {
+                        trainId: t.trainId,
+                        scheduleId: t.scheduleId,
+                        fromIndex: t.from.index,
+                        toIndex: t.to.index,
+                        fromStationCode: t.from.stationCode,
+                        toStationCode: t.to.stationCode
                     }
+                }));
+
+                if (simplifiedResults.length === 0) {
+                    return "No trains were found for the specified route and date.";
                 }
 
-                return JSON.stringify(journeys);
+                return JSON.stringify(simplifiedResults);
             } catch (error) {
-                const status = error.response?.status;
-                const payload = error.response?.data;
-                console.error(`[AGENT-TOOL] FAILED to execute search_trains. Status: ${status}, Data:`, payload || error.message);
-                return `Error: The search service returned a status ${status ?? 'UNKNOWN'} with the message: ${payload?.error || error.message}`;
+                console.error(`[AGENT-TOOL] FAILED to execute search_trains. Status: ${error.response?.status}, Data:`, error.response?.data);
+                return `Error: The search service returned a status ${error.response?.status} with the message: ${error.response?.data?.error || 'Unknown connection error'}`;
             }
         },
     },
     {
         name: 'get_user_bookings',
         description: "Retrieves a list of the current user's past and upcoming bookings.",
-        inputSchema: { type: 'object', properties: {} }, // No input args needed
+        inputSchema: { type: 'object', properties: {} },
         execute: async (args, userInfo) => {
             console.log(`[AGENT-TOOL] Executing get_user_bookings for user:`, userInfo.userId);
             try {
-                // We need to pass the user info header to the booking service
                 const response = await internalApiClient.get(`${process.env.BOOKING_SERVICE_URL}/user-bookings`, {
-                    headers: { 'x-user-info': JSON.stringify(userInfo) }
+                    userInfo // Pass user info via interceptor
                 });
                 return JSON.stringify(response.data);
             } catch (error) {
@@ -111,50 +147,44 @@ const tools = [
     },
     {
         name: 'initiate_booking_reservation',
-        description: 'Initiates a booking reservation for a specific train journey. This is the first step before payment. The user MUST explicitly confirm this action.',
+        description: 'Initiates a booking reservation for a specific train journey. The user MUST explicitly confirm this action. This tool will automatically find the necessary IDs from the conversation history based on the train number and coach type.',
         inputSchema: {
             type: 'object',
             properties: {
-                trainId: { type: 'string', description: 'The train identifier of the journey returned by search_trains.' },
-                scheduleId: { type: 'string', description: 'The unique ID of the schedule for the journey.' },
-                fromIndex: { type: 'number', description: 'The starting stop index of the journey.' },
-                toIndex: { type: 'number', description: 'The ending stop index of the journey.' },
-                fromStationCode: { type: 'string', description: 'The departure station code.' },
-                toStationCode: { type: 'string', description: 'The arrival station code.' },
-                coachId: { type: 'string', description: 'The specific ID of the coach to book (e.g., "S1").' },
+                trainNumber: { type: 'string', description: 'The train number of the journey to book. This is used to find context from the conversation history.' },
+                coachType: { type: 'string', description: 'The type of coach to book (e.g., "Sleeper", "AC 2-Tier"). This is used to find context.' },
                 numberOfSeats: { type: 'number', description: 'The number of seats to book.', default: 1 },
-                trainNumber: { type: 'string', description: 'Optional human-readable train number for confirmation.' }
             },
-            required: ['trainId', 'scheduleId', 'fromIndex', 'toIndex', 'fromStationCode', 'toStationCode', 'coachId'],
+            required: ['trainNumber', 'coachType'],
         },
-        execute: async (args, userInfo) => {
-            console.log(`[AGENT-TOOL] Executing initiate_booking_reservation for user:`, userInfo.userId);
+        execute: async (args, userInfo, history) => {
+            console.log(`[AGENT-TOOL] LLM requested to book:`, args);
             try {
-                if (!process.env.BOOKING_SERVICE_URL) {
-                    throw new Error('BOOKING_SERVICE_URL env variable is not configured.');
+                const context = findPreviousSearchResult(history, unwrapValue(args.trainNumber), unwrapValue(args.coachType));
+                
+                if (!context) {
+                    return "Error: I'm sorry, I couldn't find the details of the train you want to book in our conversation. Could you please ask me to search for the train again?";
                 }
-
-                // The booking service needs the x-user-info header
-                const payload = {
-                    trainId: args.trainId,
-                    scheduleId: args.scheduleId,
-                    fromIndex: args.fromIndex,
-                    toIndex: args.toIndex,
-                    fromStationCode: args.fromStationCode,
-                    toStationCode: args.toStationCode,
-                    coachId: args.coachId,
-                    numberOfSeats: args.numberOfSeats ?? 1,
+                console.log("[AGENT-TOOL] Found booking context in history:", context);
+                
+                const bookingPayload = {
+                    trainId: context.trainId,
+                    scheduleId: context.scheduleId,
+                    fromIndex: context.fromIndex,
+                    toIndex: context.toIndex,
+                    fromStationCode: context.fromStationCode,
+                    toStationCode: context.toStationCode,
+                    coachId: context.coachId,
+                    numberOfSeats: ensureInteger(args.numberOfSeats) || 1,
                 };
 
-                const response = await internalApiClient.post(process.env.BOOKING_SERVICE_URL, payload, {
-                    headers: { 'x-user-info': JSON.stringify(userInfo) }
+                const response = await internalApiClient.post(process.env.BOOKING_SERVICE_URL, bookingPayload, {
+                    userInfo // Pass user info via interceptor
                 });
-                return JSON.stringify(response.data); // Should contain { bookingId, message }
+                return JSON.stringify(response.data);
             } catch (error) {
-                const status = error.response?.status;
-                const payload = error.response?.data;
-                console.error(`[AGENT-TOOL] FAILED to execute initiate_booking_reservation. Status: ${status}, Data:`, payload || error.message);
-                return `Error initiating booking: ${payload?.error || error.message}`;
+                console.error(`[AGENT-TOOL] FAILED to execute initiate_booking_reservation. Status: ${error.response?.status}, Data:`, error.response?.data);
+                return `Error initiating booking: ${error.response?.data?.error || 'Unknown error'}`;
             }
         },
     },
