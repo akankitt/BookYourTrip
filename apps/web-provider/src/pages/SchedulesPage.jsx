@@ -1,20 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import { 
+  Container,
+  Grid,
   Box, 
   Button, 
   Dialog, 
   DialogTitle, 
   DialogContent,
-  Grid,
   Card,
   CardContent,
+  CardActions,
   Typography,
   Select,
   MenuItem,
   FormControl,
   InputLabel,
+  Paper,
+  Chip,
+  IconButton,
+  Alert,
+  Fab,
+  Backdrop,
+  CircularProgress,
+  TextField
 } from '@mui/material';
-import { Add, Train as TrainIcon } from '@mui/icons-material';
+import { 
+  Add, 
+  Train as TrainIcon, 
+  Schedule as ScheduleIcon, 
+  Edit, 
+  Delete, 
+  CalendarToday 
+} from '@mui/icons-material';
 import { 
   getProviderTrains, 
   getSchedulesForTrain,
@@ -23,8 +40,6 @@ import {
   deleteSchedule
 } from '../services/apiClient';
 import PageHeader from '../components/common/PageHeader';
-import ScheduleListMUI from '../components/schedules/ScheduleListMUI';
-import { ScheduleForm } from '../components/ScheduleForm';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import toast from 'react-hot-toast';
@@ -34,9 +49,10 @@ const SchedulesPage = () => {
   const [selectedTrain, setSelectedTrain] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState(null);
-  const [deleteDialog, setDeleteDialog] = useState({ open: false, scheduleId: null });
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, type: '', id: null, name: '' });
 
   useEffect(() => {
     fetchTrains();
@@ -103,20 +119,25 @@ const SchedulesPage = () => {
     }
   };
 
-  const handleDeleteSchedule = (scheduleId) => {
-    setDeleteDialog({ open: true, scheduleId });
+  const handleDeleteSchedule = (scheduleId, scheduleDate) => {
+    setDeleteDialog({ 
+      open: true, 
+      type: 'schedule', 
+      id: scheduleId, 
+      name: `Schedule for ${scheduleDate}` 
+    });
   };
 
   const confirmDeleteSchedule = async () => {
-    const { scheduleId } = deleteDialog;
+    const { id } = deleteDialog;
     setIsLoading(true);
     try {
-      await deleteSchedule(scheduleId);
+      await deleteSchedule(id);
       toast.success('Schedule deleted successfully');
       if (selectedTrain) {
         await fetchSchedulesForTrain(selectedTrain._id);
       }
-      setDeleteDialog({ open: false, scheduleId: null });
+      setDeleteDialog({ open: false, type: '', id: null, name: '' });
     } catch (err) {
       toast.error('Failed to delete schedule');
     } finally {
@@ -138,12 +159,172 @@ const SchedulesPage = () => {
     setIsScheduleModalOpen(true);
   };
 
+  const ScheduleFormComponent = ({ train, editingSchedule, onSave, onClose }) => {
+    const [formData, setFormData] = useState({
+      trainId: train?._id || '',
+      date: '',
+      status: 'active',
+      legs: []
+    });
+
+    useEffect(() => {
+      if (editingSchedule) {
+        setFormData({
+          ...editingSchedule,
+          date: editingSchedule.date ? new Date(editingSchedule.date).toISOString().split('T')[0] : ''
+        });
+      } else if (train) {
+        setFormData(prev => ({ ...prev, trainId: train._id }));
+      }
+    }, [editingSchedule, train]);
+
+    const handleChange = (e) => {
+      const { name, value } = e.target;
+      setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleSubmit = (e) => {
+      e.preventDefault();
+      onSave(formData);
+    };
+
+    return (
+      <Box component="form" onSubmit={handleSubmit}>
+        <Grid container spacing={3}>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Date"
+              name="date"
+              type="date"
+              value={formData.date}
+              onChange={handleChange}
+              required
+              InputLabelProps={{ shrink: true }}
+              sx={{ mb: 2 }}
+            />
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Status"
+              name="status"
+              select
+              value={formData.status}
+              onChange={handleChange}
+              required
+              sx={{ mb: 2 }}
+              SelectProps={{
+                native: true,
+              }}
+            >
+              <option value="active">Active</option>
+              <option value="cancelled">Cancelled</option>
+            </TextField>
+          </Grid>
+        </Grid>
+
+        {train && (
+          <Card sx={{ mt: 2, p: 2, bgcolor: 'grey.50' }}>
+            <Typography variant="h6" gutterBottom>
+              Train Details
+            </Typography>
+            <Typography variant="body2">
+              <strong>Name:</strong> {train.name} (#{train.number})
+            </Typography>
+            <Typography variant="body2">
+              <strong>Route:</strong> {train.startStationCode} → {train.endStationCode}
+            </Typography>
+          </Card>
+        )}
+
+        <Box display="flex" justifyContent="flex-end" gap={2} sx={{ mt: 3 }}>
+          <Button variant="outlined" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button 
+            type="submit" 
+            variant="contained"
+            sx={{
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            }}
+          >
+            {editingSchedule ? 'Update Schedule' : 'Create Schedule'}
+          </Button>
+        </Box>
+      </Box>
+    );
+  };
+
+  // Schedule Card Component
+  const ScheduleCard = ({ schedule }) => (
+    <Card 
+      sx={{ 
+        mb: 2,
+        background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%)',
+        border: '1px solid rgba(102, 126, 234, 0.2)',
+        transition: 'transform 0.2s ease-in-out',
+        '&:hover': {
+          transform: 'translateY(-2px)',
+          boxShadow: '0 4px 16px 0 rgba(31, 38, 135, 0.2)',
+        }
+      }}
+    >
+      <CardContent>
+        <Box display="flex" alignItems="center" justifyContent="space-between">
+          <Box display="flex" alignItems="center">
+            <CalendarToday color="primary" sx={{ mr: 2 }} />
+            <Box>
+              <Typography variant="h6">
+                {new Date(schedule.date).toLocaleDateString('en-US', {
+                  year: 'numeric', 
+                  month: 'long', 
+                  day: 'numeric', 
+                  timeZone: 'UTC'
+                })}
+              </Typography>
+              <Chip 
+                label={schedule.status} 
+                size="small"
+                color={schedule.status === 'active' ? 'success' : 'error'}
+                sx={{ mt: 0.5 }}
+              />
+            </Box>
+          </Box>
+          <Box>
+            <IconButton 
+              onClick={() => openScheduleEdit(schedule)}
+              sx={{ 
+                color: 'warning.main',
+                bgcolor: 'rgba(255, 193, 7, 0.1)',
+                mr: 1,
+                '&:hover': { bgcolor: 'rgba(255, 193, 7, 0.2)' }
+              }}
+            >
+              <Edit />
+            </IconButton>
+            <IconButton 
+              onClick={() => handleDeleteSchedule(schedule._id, new Date(schedule.date).toLocaleDateString())}
+              sx={{ 
+                color: 'error.main',
+                bgcolor: 'rgba(244, 67, 54, 0.1)',
+                '&:hover': { bgcolor: 'rgba(244, 67, 54, 0.2)' }
+              }}
+            >
+              <Delete />
+            </IconButton>
+          </Box>
+        </Box>
+      </CardContent>
+    </Card>
+  );
+
   if (isLoading && trains.length === 0) {
     return <LoadingSpinner message="Loading schedules..." />;
   }
 
   return (
-    <Box>
+    <Container maxWidth="xl" sx={{ py: 4 }}>
       <PageHeader
         title="Schedule Management"
         subtitle="Manage your train schedules"
@@ -153,11 +334,26 @@ const SchedulesPage = () => {
             startIcon={<Add />}
             onClick={openScheduleCreate}
             disabled={!selectedTrain}
+            sx={{
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              '&:hover': {
+                background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
+              },
+              '&:disabled': {
+                background: 'rgba(0, 0, 0, 0.12)',
+              }
+            }}
           >
             Add New Schedule
           </Button>
         }
       />
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
 
       <Grid container spacing={3}>
         {/* Train Selection */}
@@ -225,27 +421,65 @@ const SchedulesPage = () => {
         {/* Schedules List */}
         <Grid item xs={12} md={8}>
           {selectedTrain ? (
-            <ScheduleListMUI
-              schedules={schedules}
-              onEdit={openScheduleEdit}
-              onDelete={handleDeleteSchedule}
-              loading={isLoading}
-            />
+            <Paper sx={{ p: 3 }}>
+              <Typography variant="h5" gutterBottom sx={{ fontWeight: 600 }}>
+                Schedules for {selectedTrain.name}
+              </Typography>
+              {schedules.length === 0 ? (
+                <Box textAlign="center" py={4}>
+                  <ScheduleIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
+                  <Typography variant="h6" color="text.secondary" gutterBottom>
+                    No schedules found
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" mb={3}>
+                    Add a schedule for this train to get started
+                  </Typography>
+                  <Button 
+                    variant="contained" 
+                    startIcon={<Add />}
+                    onClick={openScheduleCreate}
+                    color="success"
+                  >
+                    Add First Schedule
+                  </Button>
+                </Box>
+              ) : (
+                <Box>
+                  {schedules.map(schedule => (
+                    <ScheduleCard key={schedule._id} schedule={schedule} />
+                  ))}
+                </Box>
+              )}
+            </Paper>
           ) : (
-            <Card>
-              <CardContent sx={{ textAlign: 'center', py: 4 }}>
-                <TrainIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 2 }} />
-                <Typography variant="h6" color="text.secondary" gutterBottom>
-                  Select a train to view schedules
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Choose a train from the dropdown to manage its schedules.
-                </Typography>
-              </CardContent>
-            </Card>
+            <Paper sx={{ p: 4, textAlign: 'center' }}>
+              <TrainIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
+              <Typography variant="h6" color="text.secondary" gutterBottom>
+                Select a train to view schedules
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Choose a train from the dropdown to manage its schedules.
+              </Typography>
+            </Paper>
           )}
         </Grid>
       </Grid>
+
+      {/* Floating Action Button */}
+      {selectedTrain && (
+        <Fab 
+          color="primary" 
+          sx={{ 
+            position: 'fixed', 
+            bottom: 16, 
+            right: 16,
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          }}
+          onClick={openScheduleCreate}
+        >
+          <Add />
+        </Fab>
+      )}
 
       {/* Schedule Form Modal */}
       <Dialog 
@@ -253,12 +487,22 @@ const SchedulesPage = () => {
         onClose={() => setIsScheduleModalOpen(false)}
         maxWidth="lg"
         fullWidth
+        PaperProps={{
+          sx: {
+            background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.9) 100%)',
+            backdropFilter: 'blur(20px)',
+          }
+        }}
       >
-        <DialogTitle>
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          color: 'white',
+          fontWeight: 600
+        }}>
           {editingSchedule ? 'Edit Schedule' : 'Add New Schedule'}
         </DialogTitle>
-        <DialogContent>
-          <ScheduleForm
+        <DialogContent sx={{ p: 3 }}>
+          <ScheduleFormComponent
             train={selectedTrain}
             editingSchedule={editingSchedule}
             onSave={handleSaveSchedule}
@@ -267,17 +511,25 @@ const SchedulesPage = () => {
         </DialogContent>
       </Dialog>
 
+      {/* Loading Backdrop */}
+      <Backdrop 
+        sx={{ color: '#fff', zIndex: (theme) => theme.zIndex.drawer + 1 }} 
+        open={isLoading}
+      >
+        <CircularProgress color="inherit" />
+      </Backdrop>
+
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         open={deleteDialog.open}
-        onClose={() => setDeleteDialog({ open: false, scheduleId: null })}
+        onClose={() => setDeleteDialog({ open: false, type: '', id: null, name: '' })}
         onConfirm={confirmDeleteSchedule}
         title="Delete Schedule"
-        message="Are you sure you want to delete this schedule? This action cannot be undone."
+        message={`Are you sure you want to delete "${deleteDialog.name}"? This action cannot be undone.`}
         confirmText="Delete"
         confirmColor="error"
       />
-    </Box>
+    </Container>
   );
 };
 
