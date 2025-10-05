@@ -1,0 +1,9 @@
+<!-- Simple SVG logo placeholder -->
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="40" height="40" rx="8" fill="#1976d2"/>
+  <path d="M10 15h20v2H10v-2z" fill="white"/>
+  <path d="M10 19h20v2H10v-2z" fill="white"/>
+  <path d="M10 23h20v2H10v-2z" fill="white"/>
+  <circle cx="32" cy="28" r="3" fill="white"/>
+  <circle cx="16" cy="28" r="3" fill="white"/>
+</svg>
