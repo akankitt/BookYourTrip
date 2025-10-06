@@ -1,19 +1,26 @@
 import { useState, useEffect } from 'react';
 import { getUserBookings, cancelBooking } from '../../services/apiClient';
+import { PaymentModal } from './PaymentModal';
+import { Toast } from '../search/SuccessToast'; // <-- 1. Import the Toast component
 import './UserBookings.css';
 
 export const UserBookings = () => {
   const [bookings, setBookings] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  
+  const [paymentModalBooking, setPaymentModalBooking] = useState(null);
+  const [processingPaymentFor, setProcessingPaymentFor] = useState(null);
 
-  // Function to fetch bookings, reusable for initial load and refresh
+  // --- 2. Add state for the toast notification ---
+  const [toast, setToast] = useState(null);
+
   const fetchBookings = async () => {
     setIsLoading(true);
     setError(null);
     try {
       const userBookings = await getUserBookings();
-      setBookings(userBookings || []); // Ensure bookings is always an array
+      setBookings(userBookings || []);
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to fetch bookings.');
     } finally {
@@ -29,19 +36,46 @@ export const UserBookings = () => {
     if (window.confirm('Are you sure you want to cancel this booking?')) {
       try {
         await cancelBooking(bookingId);
-        // Refresh the list of bookings after a successful cancellation
+        setToast({ message: 'Booking cancelled successfully!', type: 'success' });
         fetchBookings();
       } catch (err) {
-        alert(err.response?.data?.error || 'Failed to cancel booking.');
+        setToast({ message: err.response?.data?.error || 'Failed to cancel booking.', type: 'error' });
       }
     }
   };
 
-  if (isLoading) return <p className="message loading">Loading your bookings...</p>;
+  const handlePayNowClick = (booking) => {
+    setProcessingPaymentFor(booking._id);
+    setPaymentModalBooking(booking);
+  };
+
+  // --- 3. Update the success handler to use the toast ---
+  const handlePaymentSuccess = () => {
+    setPaymentModalBooking(null);
+    setProcessingPaymentFor(null);
+    setToast({ message: 'Payment Successful! Your booking is confirmed.', type: 'success' });
+    fetchBookings(); // Refresh the booking list
+  };
+
+  const handleClosePaymentModal = () => {
+    setPaymentModalBooking(null);
+    setProcessingPaymentFor(null);
+  };
+
+  if (isLoading && !paymentModalBooking) return <p className="message loading">Loading your bookings...</p>;
   if (error) return <p className="message error">{error}</p>;
 
   return (
     <div className="user-bookings-container">
+      {/* --- 4. Render the toast when it's active --- */}
+      {toast && (
+        <Toast 
+          message={toast.message} 
+          type={toast.type} 
+          onClose={() => setToast(null)} 
+        />
+      )}
+
       <h3>Your Bookings</h3>
       {bookings.length === 0 ? (
         <p>You have no bookings.</p>
@@ -50,15 +84,7 @@ export const UserBookings = () => {
           <table>
             <thead>
               <tr>
-                <th>Booking ID</th>
-                <th>Train ID</th>
-                <th>From</th>
-                <th>To</th>
-                <th>Date</th>
-                <th>Seats</th>
-                <th>Price</th>
-                <th>Status</th>
-                <th>Action</th>
+                <th>Booking ID</th><th>Train ID</th><th>From</th><th>To</th><th>Date</th><th>Seats</th><th>Price</th><th>Status</th><th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -70,7 +96,7 @@ export const UserBookings = () => {
                   <td data-label="To">{booking.toStationCode}</td>
                   <td data-label="Date">{new Date(booking.createdAt).toLocaleDateString()}</td>
                   <td data-label="Seats">{booking.numberOfSeats}</td>
-                  <td data-label="Price">{booking.finalPrice.toFixed(2)} Rs</td>
+                  <td data-label="Price">₹{booking.finalPrice.toFixed(2)}</td>
                   <td data-label="Status">
                     <span className={`status ${booking.status?.toLowerCase()}`}>{booking.status}</span>
                   </td>
@@ -79,7 +105,13 @@ export const UserBookings = () => {
                       <button className="cancel-button" onClick={() => handleCancel(booking._id)}>Cancel</button>
                     )}
                     {booking.status === 'RESERVED' && (
-                      <button className="pay-button" onClick={() => alert('Payment functionality to be implemented.')}>Pay Now</button>
+                      <button 
+                        className="pay-button" 
+                        onClick={() => handlePayNowClick(booking)}
+                        disabled={processingPaymentFor !== null}
+                      >
+                        {processingPaymentFor === booking._id ? 'Processing...' : 'Pay Now'}
+                      </button>
                     )}
                   </td>
                 </tr>
@@ -87,6 +119,14 @@ export const UserBookings = () => {
             </tbody>
           </table>
         </div>
+      )}
+
+      {paymentModalBooking && (
+        <PaymentModal
+          booking={paymentModalBooking}
+          onClose={handleClosePaymentModal}
+          onPaymentSuccess={handlePaymentSuccess}
+        />
       )}
     </div>
   );

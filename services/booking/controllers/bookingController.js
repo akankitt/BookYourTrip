@@ -506,3 +506,33 @@ exports.cancelBooking = async (req, res) => {
         session.endSession();
     }
 };
+
+exports.getUserBookings = async (req, res) => {
+    const userInfoHeader = req.headers['x-user-info'];
+
+    if (!userInfoHeader) {
+        return res.status(401).json({ error: 'Not authorized, no user info provided.' });
+    }
+
+    let userInfo;
+    try {
+        userInfo = JSON.parse(userInfoHeader);
+    } catch (parseError) {
+        return res.status(400).json({ error: 'Invalid user info format.' });
+    }
+
+    if (!userInfo?.userId || !mongoose.Types.ObjectId.isValid(userInfo.userId)) {
+        return res.status(401).json({ error: 'Invalid user identity.' });
+    }
+
+    try {
+        const bookings = await Booking.find({ userId: userInfo.userId })
+            .sort({ createdAt: -1 }) // Show newest bookings first
+            .lean(); // Use .lean() for better performance as we are not modifying the docs here
+
+        res.status(200).json(bookings);
+    } catch (error) {
+        console.error("Get user bookings error:", error);
+        res.status(500).json({ error: 'Failed to fetch user bookings.' });
+    }
+};
