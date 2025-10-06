@@ -1,45 +1,69 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Grid, Card, CardContent, Typography, Box, Avatar } from '@mui/material';
-import { Train, Schedule, TrendingUp, CalendarToday } from '@mui/icons-material';
+import { Train, Schedule, AttachMoney, CalendarToday } from '@mui/icons-material';
+import { getProviderRevenue } from '../../services/apiClient';
 
 const DashboardStats = ({ trains = [], schedules = [] }) => {
+  const [revenueData, setRevenueData] = useState(null);
+
+  useEffect(() => {
+    const fetchRevenue = async () => {
+      try {
+        const response = await getProviderRevenue();
+        if (response.success) {
+          setRevenueData(response.revenue);
+        }
+      } catch (err) {
+        console.error('Failed to fetch revenue:', err);
+        setRevenueData({ totalRevenue: 0, totalBookings: 0, confirmedBookings: 0 });
+      }
+    };
+    
+    fetchRevenue();
+  }, []);
+
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(amount);
+  };
+
   const stats = [
     {
       title: 'Total Trains',
       value: trains.length,
       icon: <Train />,
       color: 'primary',
-      change: '+12%',
-      changeText: 'from last month'
+      subtitle: trains.length === 1 ? 'train' : 'trains'
     },
     {
       title: 'Active Schedules',
       value: schedules.length,
       icon: <Schedule />,
       color: 'success',
-      change: '+5%',
-      changeText: 'from last week'
+      subtitle: schedules.length === 1 ? 'schedule' : 'schedules'
     },
     {
       title: 'This Month',
       value: schedules.filter(s => {
-        const scheduleDate = new Date(s.departureTime);
+        const scheduleDate = new Date(s.date);
         const now = new Date();
         return scheduleDate.getMonth() === now.getMonth() && 
                scheduleDate.getFullYear() === now.getFullYear();
       }).length,
       icon: <CalendarToday />,
       color: 'info',
-      change: '+18%',
-      changeText: 'from last month'
+      subtitle: 'schedules this month'
     },
     {
-      title: 'Performance',
-      value: '98.5%',
-      icon: <TrendingUp />,
+      title: 'Total Revenue',
+      value: revenueData ? formatCurrency(revenueData.totalRevenue) : '₹0',
+      icon: <AttachMoney />,
       color: 'warning',
-      change: '+2.1%',
-      changeText: 'improvement'
+      subtitle: revenueData ? `${revenueData.totalBookings} bookings` : 'No bookings yet'
     }
   ];
 
@@ -47,32 +71,33 @@ const DashboardStats = ({ trains = [], schedules = [] }) => {
     <Grid container spacing={3}>
       {stats.map((stat, index) => (
         <Grid item xs={12} sm={6} md={3} key={index}>
-          <Card sx={{ height: '100%' }}>
+          <Card 
+            sx={{ 
+              height: '100%',
+              transition: 'all 0.2s ease-in-out',
+              '&:hover': {
+                transform: 'translateY(-4px)',
+                boxShadow: 4,
+              }
+            }}
+          >
             <CardContent>
               <Box display="flex" alignItems="center" justifyContent="space-between">
-                <Box>
-                  <Typography color="text.secondary" gutterBottom variant="overline">
+                <Box sx={{ flexGrow: 1 }}>
+                  <Typography color="text.secondary" gutterBottom variant="overline" sx={{ fontWeight: 600 }}>
                     {stat.title}
                   </Typography>
-                  <Typography variant="h4" component="div" gutterBottom>
+                  <Typography variant="h4" component="div" gutterBottom sx={{ fontWeight: 700, color: `${stat.color}.main` }}>
                     {stat.value}
                   </Typography>
-                  <Box display="flex" alignItems="center" gap={1}>
-                    <Typography
-                      variant="body2"
-                      color="success.main"
-                      fontWeight="medium"
-                    >
-                      {stat.change}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {stat.changeText}
-                    </Typography>
-                  </Box>
+                  <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+                    {stat.subtitle}
+                  </Typography>
                 </Box>
                 <Avatar
                   sx={{
-                    bgcolor: `${stat.color}.main`,
+                    bgcolor: `${stat.color}.light`,
+                    color: `${stat.color}.dark`,
                     width: 56,
                     height: 56,
                   }}

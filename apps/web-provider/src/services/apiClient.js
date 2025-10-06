@@ -165,3 +165,9 @@ export const deleteSchedule = async (scheduleId) => {
     const { data } = await apiClient.delete(`/api/provider/schedules/${scheduleId}`);
     return data;
 };
+
+// --- Revenue Service ---
+export const getProviderRevenue = async () => {
+    const { data } = await apiClient.get('/api/booking/provider/revenue');
+    return data;
+};

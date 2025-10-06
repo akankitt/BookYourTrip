@@ -11,7 +11,7 @@ import {
 } from '@mui/material';
 import { Add, Train, Schedule } from '@mui/icons-material';
 
-const QuickActions = () => {
+const QuickActions = ({ onCreateTrain }) => {
   const navigate = useNavigate();
 
   const actions = [
@@ -20,7 +20,7 @@ const QuickActions = () => {
       description: 'Register a new train to your fleet',
       icon: <Train />,
       color: 'primary',
-      action: () => navigate('/trains'),
+      action: onCreateTrain,
     },
     {
       title: 'Create Schedule',
