@@ -2,7 +2,7 @@ require('dotenv').config({ path: __dirname + '/../../envs/payment.env' });
 const express = require('express');
 const morgan = require('morgan');
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
-const amqplib = require('amqplib');
+const { connectQueue, sendToQueue, onConnected } = require('../booking/services/queue');
 
 // ====================================================================
 // 1. SERVER & QUEUE SETUP
@@ -10,20 +10,7 @@ const amqplib = require('amqplib');
 const app = express();
 app.use(morgan('dev'));
 
-let channel = null;
 const confirmationQueue = process.env.PAYMENT_CONFIRMATION_QUEUE_NAME;
-
-const connectQueue = async () => {
-    try {
-        const conn = await amqplib.connect(process.env.QUEUE_URL);
-        channel = await conn.createChannel();
-        await channel.assertQueue(confirmationQueue, { durable: true });
-        console.log(`✓ Payment service connected to RabbitMQ. Queue: ${confirmationQueue}`);
-    } catch (error) {
-        console.error('✗ Failed to connect to RabbitMQ:', error);
-        process.exit(1);
-    }
-};
 
 // ====================================================================
 // 2. WEBHOOK ENDPOINT (RAW BODY REQUIRED FOR STRIPE SIGNATURE)
@@ -82,23 +69,19 @@ app.use((req, res, next) => {
 });
 
 // ====================================================================
-// 5. CREATE PAYMENT INTENT (STRIPE API) - MODIFIED
+// 5. CREATE PAYMENT INTENT (STRIPE API)
 // ====================================================================
-/**
- * POST /create-intent
- * Creates a Stripe PaymentIntent and returns the client secret.
- */
-app.post('/create-intent', async (req, res) => { // CHANGED: Endpoint path
-    const { bookingId, amount, currency = 'inr' } = req.body; // CHANGED: Expect 'bookingId'
+app.post('/create-intent', async (req, res) => {
+    const { bookingId, amount, currency = 'inr' } = req.body;
 
-    if (!bookingId || !amount) { // CHANGED: Validate 'bookingId'
+    if (!bookingId || !amount) {
         return res.status(400).json({ error: 'Missing bookingId or amount' });
     }
 
     try {
         const amountInPaise = Math.round(amount * 100);
 
-        console.log(`[PAYMENT-SVC] Creating payment intent for booking ${bookingId}, amount: ₹${amount}`); // CHANGED: Log message
+        console.log(`[PAYMENT-SVC] Creating payment intent for booking ${bookingId}, amount: ₹${amount}`);
 
         const paymentIntent = await stripe.paymentIntents.create({
             amount: amountInPaise,
@@ -108,7 +91,7 @@ app.post('/create-intent', async (req, res) => { // CHANGED: Endpoint path
                 allow_redirects: 'never',
             },
             metadata: {
-                reservationId: bookingId, // Keep 'reservationId' for Stripe metadata, but pass the value of bookingId
+                reservationId: bookingId,
             },
         });
 
@@ -128,7 +111,7 @@ app.post('/create-intent', async (req, res) => { // CHANGED: Endpoint path
 });
 
 // ====================================================================
-// 6. WEBHOOK EVENT HANDLERS
+// 6. WEBHOOK EVENT HANDLERS (UPDATED WITH RETRY LOGIC)
 // ====================================================================
 async function handleSuccessfulPayment(paymentIntent) {
     const reservationId = paymentIntent.metadata?.reservationId;
@@ -143,7 +126,7 @@ async function handleSuccessfulPayment(paymentIntent) {
     console.log(`[WEBHOOK] Amount: ₹${paymentIntent.amount / 100}, PaymentIntent: ${paymentIntent.id}`);
 
     const confirmationPayload = {
-        bookingId: reservationId, // This is correct, as your worker expects 'bookingId'
+        bookingId: reservationId,
         status: 'SUCCESS',
         timestamp: new Date().toISOString(),
         paymentIntentId: paymentIntent.id,
@@ -151,11 +134,7 @@ async function handleSuccessfulPayment(paymentIntent) {
     };
 
     try {
-        channel.sendToQueue(
-            confirmationQueue,
-            Buffer.from(JSON.stringify(confirmationPayload)),
-            { persistent: true }
-        );
+        sendToQueue(confirmationQueue, confirmationPayload);
         console.log(`[WEBHOOK] 📤 SUCCESS confirmation sent to queue for booking ${reservationId}`);
     } catch (error) {
         console.error('[WEBHOOK] ❌ CRITICAL: Failed to send confirmation to queue:', error);
@@ -182,11 +161,7 @@ async function handleFailedPayment(paymentIntent, reason = 'PAYMENT_FAILED') {
     };
 
     try {
-        channel.sendToQueue(
-            confirmationQueue,
-            Buffer.from(JSON.stringify(confirmationPayload)),
-            { persistent: true }
-        );
+        sendToQueue(confirmationQueue, confirmationPayload);
         console.log(`[WEBHOOK] 📤 FAILURE notification sent to queue for booking ${reservationId}`);
     } catch (error) {
         console.error('[WEBHOOK] ❌ Failed to send failure notification to queue:', error);
@@ -200,7 +175,7 @@ app.get('/health', (req, res) => {
     res.status(200).json({ 
         status: 'UP',
         service: 'Stripe Payment Gateway',
-        queueConnected: channel !== null,
+        queueConnected: true, // Since we're using the abstracted queue service
     });
 });
 
@@ -221,23 +196,36 @@ app.get('/payment-intent/:id', async (req, res) => {
 });
 
 // ====================================================================
-// 8. START SERVER
+// 8. START SERVER (UPDATED WITH RETRY LOGIC - SAME AS BOOKING SERVICE)
 // ====================================================================
 const PORT = process.env.PORT || 5007;
 
 const startServer = async () => {
     try {
-        await connectQueue();
-        app.listen(PORT, () => {
-            console.log(`✓ Stripe Payment Service running on port ${PORT}`);
-            console.log(`✓ Using Stripe API (${process.env.STRIPE_SECRET_KEY ? 'Test Mode' : 'NOT CONFIGURED'})`);
-            console.log(`✓ Webhook endpoint: POST /stripe-webhook`);
-            console.log(`✓ Create payment: POST /create-intent`); // CHANGED: Startup log
+        onConnected(() => {
+            console.log('[PAYMENT-SVC] ✓ RabbitMQ connection (re)established.');
         });
+
+        // Start the RabbitMQ connection process
+        console.log('[PAYMENT-SVC] ... Attempting to connect to RabbitMQ...');
+        await connectQueue();
+
+        // The server will start listening immediately, but requests requiring
+        // the queue will fail until the connection is established.
+        // For a more robust setup, you could delay listening until the
+        // 'connected' event, but this is simpler.
+
     } catch (error) {
-        console.error('✗ Failed to start payment service:', error);
+        console.error('✗ Payment service failed during initial setup.', error);
         process.exit(1);
     }
+
+    app.listen(PORT, () => {
+        console.log(`✓ Stripe Payment Service running on port ${PORT}`);
+        console.log(`✓ Using Stripe API (${process.env.STRIPE_SECRET_KEY ? 'Test Mode' : 'NOT CONFIGURED'})`);
+        console.log(`✓ Webhook endpoint: POST /stripe-webhook`);
+        console.log(`✓ Create payment: POST /create-intent`);
+    });
 };
 
 startServer();

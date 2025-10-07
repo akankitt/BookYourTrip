@@ -141,25 +141,39 @@ exports.createBooking = async (req, res) => {
     }
 
     // --- ADD THIS NEW LOGIC BEFORE CREATING THE BOOKING PAYLOAD ---
-    let calculatedArrivalTime;
+    let calculatedEndTime;
+    let calculatedStartTime;
     try {
         const train = await Train.findById(trainId).lean();
-        if (!train) throw new Error('Train not found for arrival time calculation.');
+        if (!train) throw new Error('Train not found for time calculation.');
 
+        // Calculate journey END time (arrival at destination)
         const arrivalStop = train.stops.find(stop => stop.index === toIndex);
         if (!arrivalStop || !arrivalStop.arrivalTime) throw new Error('Arrival stop not found.');
 
         const arrivalDateTime = new Date(schedule.date);
-        const [hours, minutes] = arrivalStop.arrivalTime.split(':').map(Number);
-        const dayOffset = arrivalStop.dayOffset || 0;
+        const [arrivalHours, arrivalMinutes] = arrivalStop.arrivalTime.split(':').map(Number);
+        const arrivalDayOffset = arrivalStop.dayOffset || 0;
 
-        arrivalDateTime.setUTCHours(hours, minutes, 0, 0);
-        arrivalDateTime.setUTCDate(arrivalDateTime.getUTCDate() + dayOffset);
-        calculatedArrivalTime = arrivalDateTime;
+        arrivalDateTime.setUTCHours(arrivalHours, arrivalMinutes, 0, 0);
+        arrivalDateTime.setUTCDate(arrivalDateTime.getUTCDate() + arrivalDayOffset);
+        calculatedEndTime = arrivalDateTime;
+
+        // Calculate journey START time (departure from source)
+        const departureStop = train.stops.find(stop => stop.index === fromIndex);
+        if (!departureStop || !departureStop.departureTime) throw new Error('Departure stop not found.');
+
+        const departureDateTime = new Date(schedule.date);
+        const [departureHours, departureMinutes] = departureStop.departureTime.split(':').map(Number);
+        const departureDayOffset = departureStop.dayOffset || 0;
+
+        departureDateTime.setUTCHours(departureHours, departureMinutes, 0, 0);
+        departureDateTime.setUTCDate(departureDateTime.getUTCDate() + departureDayOffset);
+        calculatedStartTime = departureDateTime;
+
     } catch (calcError) {
-        console.error('Failed to calculate final arrival time during booking creation:', calcError);
-        // Decide if this should be a critical error or not. 
-        // For now, we'll allow the booking to proceed without it.
+        console.error('Failed to calculate journey start/end times during booking creation:', calcError);
+        // Allow the booking to proceed without calculated times if needed
     }
     // -----------------------------------------------------------------
 
@@ -210,7 +224,8 @@ exports.createBooking = async (req, res) => {
             basePricePerSeat: Number(roundedBasePricePerSeat),
             unitPrice: Number(roundedUnitPrice),
             finalPrice: Number(normalizedFinalPrice),
-            finalArrivalTime: calculatedArrivalTime ,
+            journeyStartTime: calculatedStartTime,
+            journeyEndTime: calculatedEndTime,
             status: 'PENDING'
         };
 
@@ -449,12 +464,24 @@ exports.cancelBooking = async (req, res) => {
             });
         }
 
-        // Check if booking is already expired (past arrival time)
-        if (booking.finalArrivalTime && new Date() > booking.finalArrivalTime) {
-            await session.abortTransaction();
-            return res.status(409).json({ 
-                error: 'Booking cannot be cancelled as the journey has already been completed.' 
-            });
+                // Check if booking cancellation is allowed (2 hours before departure)
+        if (booking.journeyStartTime) {
+            const currentTime = new Date();
+            const twoHoursBeforeDeparture = new Date(booking.journeyStartTime.getTime() - (2 * 60 * 60 * 1000));
+            
+            if (currentTime >= booking.journeyStartTime) {
+                await session.abortTransaction();
+                return res.status(409).json({ 
+                    error: 'The train has departed and cannot be cancelled.' 
+                });
+            }
+            
+            if (currentTime >= twoHoursBeforeDeparture) {
+                await session.abortTransaction();
+                return res.status(409).json({ 
+                    error: 'The cancellation period is over for this booking.' 
+                });
+            }
         }
 
         // Calculate cancellation penalty: min(unitPrice, 200) * numberOfSeats

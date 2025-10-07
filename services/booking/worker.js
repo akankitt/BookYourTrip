@@ -138,8 +138,8 @@ const processConfirmationJob = async (msg, channel) => {
             booking.failureReason = undefined;
             
             // Simply read the pre-calculated time from the booking document
-            if (booking.finalArrivalTime) {
-                booking.reservationExpiresAt = booking.finalArrivalTime;
+            if (booking.journeyEndTime) {
+                booking.reservationExpiresAt = booking.journeyEndTime;
                 console.log(`[CONFIRM-WORKER] ✓ Booking ${bookingId} CONFIRMED. Set to expire after arrival at ${booking.reservationExpiresAt.toUTCString()}`);
             } else {
                 // If calculation failed earlier, just unset the hold expiration
