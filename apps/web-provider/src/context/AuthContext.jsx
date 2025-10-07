@@ -15,6 +15,11 @@ export const AuthProvider = ({ children }) => {
       try {
         await apiClient.post('/api/auth/refresh');
         const userData = await getMe();
+        if (userData.role !== 'provider') {
+          await apiLogout();
+          setUser(null);
+          return;
+        }
         setUser(userData);
       } catch (error) {
         console.log("No active session found.");
@@ -33,6 +38,11 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     await apiLogin(email, password);
     const userData = await getMe();
+    if (userData.role !== 'provider') {
+      await apiLogout();
+      setUser(null);
+      throw new Error("Invalid credentials for this site.");
+    }
     setUser(userData);
   };
 
