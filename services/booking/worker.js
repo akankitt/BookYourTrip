@@ -2,7 +2,7 @@
 
 require('dotenv').config({ path: __dirname + '/../../envs/booking.env' });
 const mongoose = require('mongoose');
-const { connectQueue, getChannel } = require('./services/queue');
+const { connectQueue, getChannel, onConnected } = require('./services/queue');
 const Booking = require('./models/bookingModel');
 const Schedule = require('./models/scheduleModel');
 
@@ -247,43 +247,55 @@ const processSeatReleaseJob = async (msg, channel) => {
 
 
 // --- MAIN WORKER STARTUP LOGIC (Modified) ---
-const startWorkers = async () => {
-    try {
-        await mongoose.connect(process.env.MONGO_URI);
-        console.log('✓ Worker process connected to MongoDB.');
-        await connectQueue();
-    } catch (error) {
-        console.error('✗ Worker failed to connect to DB or Queue.', error);
-        process.exit(1);
-    }
 
+const registerConsumers = () => {
     const channel = getChannel();
     if (!channel) {
-        console.error('✗ Worker could not obtain a RabbitMQ channel. Exiting.');
-        process.exit(1);
+        console.log('[WORKER] RabbitMQ channel not available. Consumers will be registered upon connection.');
+        return;
     }
 
     const bookingQueue = process.env.BOOKING_QUEUE_NAME;
     const confirmationQueue = process.env.PAYMENT_CONFIRMATION_QUEUE_NAME;
-    const seatReleaseQueue = process.env.SEAT_RELEASE_QUEUE_NAME; // <-- Added
+    const seatReleaseQueue = process.env.SEAT_RELEASE_QUEUE_NAME;
 
-    if (!bookingQueue || !confirmationQueue || !seatReleaseQueue) { // <-- Modified check
-        console.error('✗ Required queue names are missing in environment configuration.');
-        process.exit(1);
+    if (!bookingQueue || !confirmationQueue || !seatReleaseQueue) {
+        console.error('✗ Worker: Required queue names are missing in environment configuration.');
+        return;
     }
 
     channel.prefetch(1);
+    console.log('[WORKER] Registering consumers...');
 
-    // Register all consumers
     channel.consume(bookingQueue, (msg) => processBookingJob(msg, channel), { noAck: false });
     console.log(`✓ Booking worker is listening to queue: ${bookingQueue}`);
 
     channel.consume(confirmationQueue, (msg) => processConfirmationJob(msg, channel), { noAck: false });
     console.log(`✓ Confirmation worker is listening to queue: ${confirmationQueue}`);
 
-    // <-- Added consumer for the new queue
     channel.consume(seatReleaseQueue, (msg) => processSeatReleaseJob(msg, channel), { noAck: false });
     console.log(`✓ Seat Release worker is listening to queue: ${seatReleaseQueue}`);
+};
+
+const startWorkers = async () => {
+    try {
+        await mongoose.connect(process.env.MONGO_URI);
+        console.log('[WORKER] ✓ Worker process connected to MongoDB.');
+        
+        // Listen for connection events to re-register consumers
+        onConnected(() => {
+            console.log('[WORKER] ✓ RabbitMQ connection (re)established.');
+            registerConsumers();
+        });
+        
+        // Initial connection attempt
+        console.log('[WORKER] ... Attempting to connect to RabbitMQ...');
+        await connectQueue();
+
+    } catch (error) {
+        console.error('[WORKER] ✗ Worker failed during initial setup.', error);
+        process.exit(1);
+    }
 };
 
 startWorkers();
