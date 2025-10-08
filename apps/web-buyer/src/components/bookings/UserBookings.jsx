@@ -44,6 +44,44 @@ export const UserBookings = () => {
     }
   };
 
+  // const handleCancel = async (bookingId) => {
+  //   if (window.confirm('Are you sure you want to cancel this booking? A cancellation fee may apply.')) {
+  //     setProcessingCancellationFor(bookingId); // Disable button
+  //     try {
+  //       await cancelBooking(bookingId);
+  //       setToast({ message: 'Booking cancelled successfully!', type: 'success' });
+  //       fetchBookings(); // Refresh the list to show the 'CANCELLED' status
+  //     } catch (err) {
+  //       setToast({ message: err.response?.data?.error || 'Failed to cancel booking.', type: 'error' });
+  //     } finally {
+  //       setProcessingCancellationFor(null); // Re-enable button
+  //     }
+  //   }
+  // };
+
+  // const handleCancel = async (bookingId) => {
+  //   if (window.confirm('Are you sure you want to cancel this booking? A cancellation fee may apply.')) {
+      
+  //     try {
+  //       // The backend returns a success message and the new status
+  //       const response = await cancelBooking(bookingId);
+  //       setToast({ message: response.message || 'Booking cancelled successfully!', type: 'success' });
+        
+        // --- THIS IS THE IMPROVEMENT ---
+        // Update the state locally instead of re-fetching everything
+  //       setBookings(currentBookings =>
+  //         currentBookings.map(booking =>
+  //           booking._id === bookingId ? { ...booking, status: 'CANCELLED' } : booking
+  //         )
+  //       );
+  //       // fetchBookings(); // You can remove this or keep it as a fallback sync
+
+  //     } catch (err) {
+  //       setToast({ message: err.response?.data?.error || 'Failed to cancel booking.', type: 'error' });
+  //     } 
+  //   }
+  // };
+
   const handlePayNowClick = (booking) => {
     setProcessingPaymentFor(booking._id);
     setPaymentModalBooking(booking);

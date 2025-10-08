@@ -117,10 +117,9 @@ export const getUserBookings = async () => {
 };
 
 export const cancelBooking = async (bookingId) => {
-    const { data } = await apiClient.delete(`/api/booking/${bookingId}`);
+    const { data } = await apiClient.post(`/api/booking/${bookingId}/cancel`);
     return data;
 };
-
 /**
  * Sends a message to the AI agent and gets a response.
  * @param {string} query - The user's message.

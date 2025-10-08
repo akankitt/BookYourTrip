@@ -141,39 +141,25 @@ exports.createBooking = async (req, res) => {
     }
 
     // --- ADD THIS NEW LOGIC BEFORE CREATING THE BOOKING PAYLOAD ---
-    let calculatedEndTime;
-    let calculatedStartTime;
+    let calculatedArrivalTime;
     try {
         const train = await Train.findById(trainId).lean();
-        if (!train) throw new Error('Train not found for time calculation.');
+        if (!train) throw new Error('Train not found for arrival time calculation.');
 
-        // Calculate journey END time (arrival at destination)
         const arrivalStop = train.stops.find(stop => stop.index === toIndex);
         if (!arrivalStop || !arrivalStop.arrivalTime) throw new Error('Arrival stop not found.');
 
         const arrivalDateTime = new Date(schedule.date);
-        const [arrivalHours, arrivalMinutes] = arrivalStop.arrivalTime.split(':').map(Number);
-        const arrivalDayOffset = arrivalStop.dayOffset || 0;
+        const [hours, minutes] = arrivalStop.arrivalTime.split(':').map(Number);
+        const dayOffset = arrivalStop.dayOffset || 0;
 
-        arrivalDateTime.setUTCHours(arrivalHours, arrivalMinutes, 0, 0);
-        arrivalDateTime.setUTCDate(arrivalDateTime.getUTCDate() + arrivalDayOffset);
-        calculatedEndTime = arrivalDateTime;
-
-        // Calculate journey START time (departure from source)
-        const departureStop = train.stops.find(stop => stop.index === fromIndex);
-        if (!departureStop || !departureStop.departureTime) throw new Error('Departure stop not found.');
-
-        const departureDateTime = new Date(schedule.date);
-        const [departureHours, departureMinutes] = departureStop.departureTime.split(':').map(Number);
-        const departureDayOffset = departureStop.dayOffset || 0;
-
-        departureDateTime.setUTCHours(departureHours, departureMinutes, 0, 0);
-        departureDateTime.setUTCDate(departureDateTime.getUTCDate() + departureDayOffset);
-        calculatedStartTime = departureDateTime;
-
+        arrivalDateTime.setUTCHours(hours, minutes, 0, 0);
+        arrivalDateTime.setUTCDate(arrivalDateTime.getUTCDate() + dayOffset);
+        calculatedArrivalTime = arrivalDateTime;
     } catch (calcError) {
-        console.error('Failed to calculate journey start/end times during booking creation:', calcError);
-        // Allow the booking to proceed without calculated times if needed
+        console.error('Failed to calculate final arrival time during booking creation:', calcError);
+        // Decide if this should be a critical error or not. 
+        // For now, we'll allow the booking to proceed without it.
     }
     // -----------------------------------------------------------------
 
@@ -224,8 +210,7 @@ exports.createBooking = async (req, res) => {
             basePricePerSeat: Number(roundedBasePricePerSeat),
             unitPrice: Number(roundedUnitPrice),
             finalPrice: Number(normalizedFinalPrice),
-            journeyStartTime: calculatedStartTime,
-            journeyEndTime: calculatedEndTime,
+            finalArrivalTime: calculatedArrivalTime ,
             status: 'PENDING'
         };
 
@@ -313,16 +298,37 @@ exports.initiatePayment = async (req, res) => {
 
         // If a payment intent already exists, return its details instead of creating a new one.
         if (booking.paymentIntentId) {
-            // Note: The client secret should ideally be retrieved again or cached securely,
-            // as it's sensitive and shouldn't be stored in the booking document long-term.
-            // For this implementation, we assume the payment service can provide it if needed.
-            // Here, we'll just signal that it exists. A full implementation would re-fetch the secret.
-            return res.status(200).json({
-                message: 'Payment intent already exists.',
-                bookingId: booking._id,
-                paymentIntentId: booking.paymentIntentId,
-                // clientSecret would be re-fetched here in a real-world scenario
-            });
+            try {
+                // Re-fetch the payment intent from the payment service to get a fresh client secret
+                const paymentResponse = await axios.get(
+                    `${process.env.PAYMENT_SERVICE_URL}/payment-intent/${booking.paymentIntentId}`,
+                    { headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET } }
+                );
+
+                const paymentData = paymentResponse?.data;
+
+                if (!paymentData?.clientSecret) {
+                    console.error(`[API] Payment service did not return a client secret for existing PI ${booking.paymentIntentId}.`);
+                    // Fallback to creating a new one by clearing the old ID
+                    await Booking.updateOne({ _id: bookingId }, { $unset: { paymentIntentId: "" } });
+                    // This will cause the logic to proceed to the 'create' block below on a retry
+                    return res.status(502).json({ error: 'Could not retrieve existing payment details. Please try again.' });
+                }
+
+                return res.status(200).json({
+                    message: 'Payment intent already exists.',
+                    bookingId: booking._id,
+                    paymentIntentId: booking.paymentIntentId,
+                    paymentClientSecret: paymentData.clientSecret, // Return the re-fetched secret
+                });
+
+            } catch (error) {
+                const meta = error.response?.data || error.message;
+                console.error(`[API] Failed to re-fetch payment intent ${booking.paymentIntentId}:`, meta);
+                // As a fallback, unset the PI so a new one can be created on the next attempt
+                await Booking.updateOne({ _id: bookingId }, { $unset: { paymentIntentId: "" } });
+                return res.status(502).json({ error: 'Failed to retrieve payment details. Please try again.' });
+            }
         }
 
         if (typeof booking.finalPrice !== 'number' || booking.finalPrice <= 0) {
@@ -345,7 +351,7 @@ exports.initiatePayment = async (req, res) => {
         // Atomically update the booking with the new paymentIntentId
         const updatedBooking = await Booking.findOneAndUpdate(
             { _id: bookingId, status: 'RESERVED', paymentIntentId: { $exists: false } },
-            { $set: { paymentIntentId: paymentData.paymentIntentId } },
+            { $set: { paymentIntentId: paymentData.paymentIntentId, clientSecret: paymentData.clientSecret } },
             { new: true }
         ).lean();
 
@@ -436,6 +442,12 @@ exports.cancelBooking = async (req, res) => {
         return res.status(400).json({ error: 'Invalid bookingId.' });
     }
 
+    if (!process.env.PAYMENT_SERVICE_URL) {
+        console.error('PAYMENT_SERVICE_URL env variable is not set.');
+        return res.status(500).json({ error: 'Payment service not configured.' });
+    }
+
+
     if (!process.env.SEAT_RELEASE_QUEUE_NAME) {
         console.error('SEAT_RELEASE_QUEUE_NAME env variable is not set.');
         return res.status(500).json({ error: 'Cancellation service not configured.' });
@@ -464,24 +476,12 @@ exports.cancelBooking = async (req, res) => {
             });
         }
 
-                // Check if booking cancellation is allowed (2 hours before departure)
-        if (booking.journeyStartTime) {
-            const currentTime = new Date();
-            const twoHoursBeforeDeparture = new Date(booking.journeyStartTime.getTime() - (2 * 60 * 60 * 1000));
-            
-            if (currentTime >= booking.journeyStartTime) {
-                await session.abortTransaction();
-                return res.status(409).json({ 
-                    error: 'The train has departed and cannot be cancelled.' 
-                });
-            }
-            
-            if (currentTime >= twoHoursBeforeDeparture) {
-                await session.abortTransaction();
-                return res.status(409).json({ 
-                    error: 'The cancellation period is over for this booking.' 
-                });
-            }
+        // Check if booking is already expired (past arrival time)
+        if (booking.finalArrivalTime && new Date() > booking.finalArrivalTime) {
+            await session.abortTransaction();
+            return res.status(409).json({ 
+                error: 'Booking cannot be cancelled as the journey has already been completed.' 
+            });
         }
 
         // Calculate cancellation penalty: min(unitPrice, 200) * numberOfSeats
@@ -491,12 +491,33 @@ exports.cancelBooking = async (req, res) => {
         const totalPenalty = penaltyPerSeat * booking.numberOfSeats;
         const refundAmount = Math.max(booking.finalPrice - totalPenalty, 0);
 
+        if (refundAmount > 0 && booking.paymentIntentId) {
+            console.log(`[API] Initiating refund of ₹${refundAmount} for booking ${bookingId}`);
+            try {
+                await axios.post(
+                    `${process.env.PAYMENT_SERVICE_URL}/process-refund`, {
+                        paymentIntentId: booking.paymentIntentId,
+                        amount: refundAmount,
+                        bookingId: booking._id
+                    }, {
+                        headers: { 'x-internal-secret': process.env.INTERNAL_API_SECRET }
+                    }
+                );
+                console.log(`[API] Refund call for booking ${bookingId} was successful.`);
+            } catch (refundError) {
+                console.error(`[API] CRITICAL: Refund failed for booking ${bookingId}. Aborting cancellation.`, refundError.response?.data || refundError.message);
+                // Abort the transaction if refund fails
+                await session.abortTransaction();
+                return res.status(502).json({ error: 'Failed to process refund. Please contact support.' });
+            }
+        }
+        // ------------------------------------
+
         // Update booking with cancellation details
         booking.status = 'CANCELLED';
         booking.cancellationDate = new Date();
         booking.cancellationPenalty = totalPenalty;
         booking.refundAmount = refundAmount;
-        booking.reservationExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
 
         await booking.save({ session });
 
@@ -533,6 +554,9 @@ exports.cancelBooking = async (req, res) => {
         session.endSession();
     }
 };
+
+
+
 
 exports.getUserBookings = async (req, res) => {
     const userInfoHeader = req.headers['x-user-info'];
