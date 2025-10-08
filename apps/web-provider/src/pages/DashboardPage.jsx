@@ -664,7 +664,13 @@ const DashboardPage = () => {
 
     // Generate legs data from train information
     const generateLegsFromTrain = (trainData) => {
+      console.log('🔧 Generating legs from train:', trainData);
+      
       if (!trainData || !trainData.stops || !trainData.coaches) {
+        console.log('❌ Missing train data:', { 
+          hasStops: !!trainData?.stops, 
+          hasCoaches: !!trainData?.coaches 
+        });
         return [];
       }
 
@@ -677,8 +683,8 @@ const DashboardPage = () => {
         // Create coach details for each coach
         const detailsByCoach = trainData.coaches.map(coach => ({
           coachId: coach.coachId,
-          seatsLeft: coach.totalSeats, // Start with all seats available
-          totalSeats: coach.totalSeats,
+          seatsLeft: parseInt(coach.totalSeats) || 0, // Ensure it's a number
+          totalSeats: parseInt(coach.totalSeats) || 0,
           price: 100 // Default price - can be customized later
         }));
 
@@ -688,6 +694,12 @@ const DashboardPage = () => {
           detailsByCoach
         });
       }
+      
+      console.log('✅ Generated legs:', { 
+        count: legs.length, 
+        expectedStops: trainData.stops.length,
+        coachesPerLeg: legs[0]?.detailsByCoach?.length || 0
+      });
       
       return legs;
     };
@@ -715,6 +727,25 @@ const DashboardPage = () => {
 
     const handleSubmit = (e) => {
       e.preventDefault();
+      console.log('📝 Submitting schedule form with data:', JSON.stringify(formData, null, 2));
+      
+      // Validate before submitting
+      if (!formData.trainId) {
+        toast.error('Train ID is missing');
+        return;
+      }
+      
+      if (!formData.date) {
+        toast.error('Date is required');
+        return;
+      }
+      
+      if (!formData.legs || formData.legs.length === 0) {
+        toast.error('No schedule legs generated. Please ensure train has stops and coaches.');
+        return;
+      }
+      
+      console.log('✅ Form validation passed, calling onSave...');
       onSave(formData);
     };
 

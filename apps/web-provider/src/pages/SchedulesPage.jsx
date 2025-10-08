@@ -167,6 +167,33 @@ const SchedulesPage = () => {
       legs: []
     });
 
+    // Generate legs array based on train stops and coaches
+    const generateLegs = (train) => {
+      if (!train?.stops || !train?.coaches || train.stops.length < 2) {
+        return [];
+      }
+
+      const numberOfLegs = train.stops.length - 1;
+      
+      const legs = [];
+      for (let i = 0; i < numberOfLegs; i++) {
+        const detailsByCoach = train.coaches.map(coach => ({
+          coachId: coach.coachId,
+          seatsLeft: coach.totalSeats, // Initially all seats are available
+          totalSeats: coach.totalSeats,
+          price: 100 // Default price, can be customized later
+        }));
+        
+        legs.push({
+          startStationIndex: i,
+          endStationIndex: i + 1,
+          detailsByCoach
+        });
+      }
+      
+      return legs;
+    };
+
     useEffect(() => {
       if (editingSchedule) {
         setFormData({
@@ -174,7 +201,12 @@ const SchedulesPage = () => {
           date: editingSchedule.date ? new Date(editingSchedule.date).toISOString().split('T')[0] : ''
         });
       } else if (train) {
-        setFormData(prev => ({ ...prev, trainId: train._id }));
+        const legs = generateLegs(train);
+        setFormData(prev => ({ 
+          ...prev, 
+          trainId: train._id,
+          legs
+        }));
       }
     }, [editingSchedule, train]);
 
@@ -185,6 +217,23 @@ const SchedulesPage = () => {
 
     const handleSubmit = (e) => {
       e.preventDefault();
+      
+      // Validate required fields before submitting
+      if (!formData.trainId) {
+        toast.error('Train ID is required');
+        return;
+      }
+      
+      if (!formData.date) {
+        toast.error('Date is required');
+        return;
+      }
+      
+      if (!formData.legs || formData.legs.length === 0) {
+        toast.error('Legs data is missing. Please select a train with stops and coaches.');
+        return;
+      }
+      
       onSave(formData);
     };
 
@@ -225,17 +274,182 @@ const SchedulesPage = () => {
         </Grid>
 
         {train && (
-          <Card sx={{ mt: 2, p: 2, bgcolor: 'grey.50' }}>
-            <Typography variant="h6" gutterBottom>
-              Train Details
-            </Typography>
-            <Typography variant="body2">
-              <strong>Name:</strong> {train.name} (#{train.number})
-            </Typography>
-            <Typography variant="body2">
-              <strong>Route:</strong> {train.startStationCode} → {train.endStationCode}
-            </Typography>
-          </Card>
+          <>
+            <Card sx={{ mt: 2, p: 2, bgcolor: 'grey.50' }}>
+              <Typography variant="h6" gutterBottom>
+                Train Details
+              </Typography>
+              <Typography variant="body2">
+                <strong>Name:</strong> {train.name} (#{train.number})
+              </Typography>
+              <Typography variant="body2">
+                <strong>Route:</strong> {train.startStationCode} → {train.endStationCode}
+              </Typography>
+              <Typography variant="body2">
+                <strong>Stops:</strong> {train.stops?.length || 0} stations
+              </Typography>
+              <Typography variant="body2">
+                <strong>Coaches:</strong> {train.coaches?.length || 0} coaches
+              </Typography>
+            </Card>
+
+            {formData.legs.length > 0 && (
+              <Card sx={{ mt: 2, p: 2, bgcolor: 'success.50' }}>
+                <Typography variant="h6" gutterBottom color="success.main">
+                  ✅ Schedule Legs Generated
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  {formData.legs.length} leg{formData.legs.length !== 1 ? 's' : ''} created for {train.stops?.length - 1} route segment{train.stops?.length - 1 !== 1 ? 's' : ''}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  Each leg has pricing for {train.coaches?.length} coach{train.coaches?.length !== 1 ? 'es' : ''}
+                </Typography>
+                
+                {/* Enhanced Explanation of legs */}
+                <Box sx={{ p: 2, bgcolor: 'rgba(25, 118, 210, 0.1)', borderRadius: 1, mb: 2 }}>
+                  <Typography variant="subtitle2" color="primary" gutterBottom>
+                    💡 Understanding "Legs" in Train Schedules
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.875rem', mb: 1.5 }}>
+                    <strong>Legs</strong> are individual segments of your train's journey between consecutive stops. 
+                    {train.stops?.length === 2 
+                      ? ` Since your train goes directly from ${train.startStationCode} to ${train.endStationCode}, there's 1 leg (direct route).`
+                      : ` Your train has ${train.stops?.length} stops, creating ${train.stops?.length - 1} legs between them.`
+                    }
+                  </Typography>
+                  
+                  <Box sx={{ bgcolor: 'rgba(255,255,255,0.7)', p: 1.5, borderRadius: 1, mb: 1.5 }}>
+                    <Typography variant="caption" color="text.secondary" display="block" gutterBottom>
+                      <strong>Example:</strong> If a train goes A → B → C → D
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      • <strong>Leg 1:</strong> A to B &nbsp;&nbsp;&nbsp; • <strong>Leg 2:</strong> B to C &nbsp;&nbsp;&nbsp; • <strong>Leg 3:</strong> C to D
+                    </Typography>
+                  </Box>
+                  
+                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.875rem' }}>
+                    Each leg can have different pricing for different coach types. Passengers can book tickets for:
+                  </Typography>
+                  <Box sx={{ ml: 2, mt: 0.5 }}>
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                      • Individual legs (partial journey: e.g., just Leg 1)
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                      • Multiple consecutive legs (e.g., Leg 1 + Leg 2)
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                      • Full journey (all legs)
+                    </Typography>
+                  </Box>
+                </Box>
+
+                {/* Enhanced Route visualization */}
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="subtitle2" gutterBottom color="primary">
+                    🚂 Your Train Route Breakdown:
+                  </Typography>
+                  
+                  {/* Direct route (1 leg) */}
+                  {train.stops?.length === 2 ? (
+                    <Box sx={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      justifyContent: 'center',
+                      gap: 2,
+                      p: 2,
+                      bgcolor: 'rgba(76, 175, 80, 0.1)',
+                      borderRadius: 1
+                    }}>
+                      <Chip 
+                        label={`${train.stops[0].stationCode}`} 
+                        size="medium" 
+                        color="primary"
+                        variant="filled"
+                      />
+                      <Box sx={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        color: 'success.main',
+                        fontWeight: 'bold',
+                        fontSize: '1rem'
+                      }}>
+                        ────→
+                        <Chip 
+                          label="LEG 1" 
+                          size="small" 
+                          color="success"
+                          sx={{ mx: 1, fontSize: '0.7rem' }}
+                        />
+                        ────→
+                      </Box>
+                      <Chip 
+                        label={`${train.stops[1].stationCode}`} 
+                        size="medium" 
+                        color="primary"
+                        variant="filled"
+                      />
+                    </Box>
+                  ) : (
+                    /* Multi-stop route (multiple legs) */
+                    <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+                      {train.stops?.map((stop, index) => (
+                        <React.Fragment key={index}>
+                          <Chip 
+                            label={`${stop.stationCode}`} 
+                            size="small" 
+                            variant="filled"
+                            color="primary"
+                          />
+                          {index < train.stops.length - 1 && (
+                            <Box sx={{ 
+                              display: 'flex', 
+                              alignItems: 'center', 
+                              color: 'success.main',
+                              fontSize: '0.8rem',
+                              fontWeight: 'bold'
+                            }}>
+                              ──→
+                              <Chip 
+                                label={`LEG ${index + 1}`} 
+                                size="small" 
+                                color="success"
+                                sx={{ mx: 0.5, fontSize: '0.6rem' }}
+                              />
+                              ──→
+                            </Box>
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </Box>
+                  )}
+                  
+                  {/* Summary info */}
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1, textAlign: 'center' }}>
+                    {formData.legs.length} leg{formData.legs.length !== 1 ? 's' : ''} × {train.coaches?.length} coach type{train.coaches?.length !== 1 ? 's' : ''} = {formData.legs.length * (train.coaches?.length || 0)} pricing entries
+                  </Typography>
+                </Box>
+
+                {/* Leg details summary */}
+                <Typography variant="subtitle2" gutterBottom>
+                  Pricing Configuration:
+                </Typography>
+                {formData.legs.map((leg, legIndex) => (
+                  <Box key={legIndex} sx={{ mb: 1, p: 1, bgcolor: 'rgba(76, 175, 80, 0.1)', borderRadius: 1 }}>
+                    <Typography variant="body2" fontWeight="medium">
+                      Leg {legIndex + 1}: {train.stops?.[legIndex]?.stationCode} → {train.stops?.[legIndex + 1]?.stationCode}
+                    </Typography>
+                    <Box sx={{ ml: 2, mt: 0.5 }}>
+                      {leg.detailsByCoach.map((coach, coachIndex) => (
+                        <Typography key={coachIndex} variant="caption" display="block" color="text.secondary">
+                          Coach {coach.coachId}: ₹{coach.price} per seat ({coach.seatsLeft}/{coach.totalSeats} seats available)
+                        </Typography>
+                      ))}
+                    </Box>
+                  </Box>
+                ))}
+              </Card>
+            )}
+          </>
         )}
 
         <Box display="flex" justifyContent="flex-end" gap={2} sx={{ mt: 3 }}>
