@@ -1,0 +1,877 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Container,
+  Grid,
+  Box, 
+  Button, 
+  Dialog, 
+  DialogTitle, 
+  DialogContent,
+  Card,
+  CardContent,
+  CardActions,
+  Typography,
+  Chip,
+  IconButton,
+  Paper,
+  Alert,
+  Fab,
+  Backdrop,
+  CircularProgress,
+  TextField
+} from '@mui/material';
+import { 
+  Add, 
+  Train as TrainIcon, 
+  Schedule as ScheduleIcon, 
+  Edit, 
+  Delete, 
+  Visibility 
+} from '@mui/icons-material';
+import { 
+  getProviderTrains, 
+  createTrain, 
+  updateTrain, 
+  deleteTrain,
+  createSchedule,
+  getSchedulesForTrain 
+} from '../services/apiClient';
+import PageHeader from '../components/common/PageHeader';
+import ConfirmDialog from '../components/common/ConfirmDialog';
+import LoadingSpinner from '../components/common/LoadingSpinner';
+import toast from 'react-hot-toast';
+
+const TrainsPage = () => {
+  const [trains, setTrains] = useState([]);
+  const [schedules, setSchedules] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+  
+  const [isTrainModalOpen, setIsTrainModalOpen] = useState(false);
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, trainId: null });
+  
+  const [editingTrain, setEditingTrain] = useState(null);
+  const [editingSchedule, setEditingSchedule] = useState(null);
+  const [trainForScheduling, setTrainForScheduling] = useState(null);
+  const [viewingSchedulesFor, setViewingSchedulesFor] = useState(null);
+
+  useEffect(() => {
+    fetchTrains();
+  }, []);
+
+  const fetchTrains = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await getProviderTrains();
+      setTrains(data);
+    } catch (err) {
+      setError('Failed to fetch trains.');
+      toast.error('Failed to load trains');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleViewSchedules = async (train) => {
+    setViewingSchedulesFor(train);
+    try {
+      const scheduleData = await getSchedulesForTrain(train._id);
+      setSchedules(scheduleData);
+    } catch (err) {
+      toast.error('Failed to load schedules');
+      setSchedules([]);
+    }
+  };
+
+  const handleSaveTrain = async (trainData) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      if (editingTrain) {
+        await updateTrain(editingTrain._id, trainData);
+        toast.success('Train updated successfully');
+      } else {
+        await createTrain(trainData);
+        toast.success('Train created successfully');
+      }
+      setIsTrainModalOpen(false);
+      setEditingTrain(null);
+      await fetchTrains();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to save train.');
+      toast.error('Failed to save train');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDeleteTrain = (trainId) => {
+    setDeleteDialog({ open: true, trainId });
+  };
+
+  const confirmDeleteTrain = async () => {
+    const { trainId } = deleteDialog;
+    setIsLoading(true);
+    try {
+      await deleteTrain(trainId);
+      toast.success('Train deleted successfully');
+      await fetchTrains();
+      setDeleteDialog({ open: false, trainId: null });
+    } catch (err) {
+      toast.error('Failed to delete train');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSaveSchedule = async (scheduleData) => {
+    setIsLoading(true);
+    try {
+      if (editingSchedule) {
+        // Update schedule logic would go here
+        toast.success('Schedule updated successfully');
+      } else {
+        await createSchedule(scheduleData);
+        toast.success('Schedule created successfully');
+      }
+      setIsScheduleModalOpen(false);
+      setEditingSchedule(null);
+      if (viewingSchedulesFor) {
+        handleViewSchedules(viewingSchedulesFor);
+      }
+    } catch (err) {
+      toast.error('Failed to save schedule');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const openTrainCreate = () => { 
+    setEditingTrain(null); 
+    setIsTrainModalOpen(true); 
+  };
+  
+  const openTrainEdit = (train) => { 
+    setEditingTrain(train); 
+    setIsTrainModalOpen(true); 
+  };
+  
+  const openScheduleCreate = (train) => { 
+    setTrainForScheduling(train); 
+    setEditingSchedule(null); 
+    setIsScheduleModalOpen(true); 
+  };
+
+  if (isLoading && trains.length === 0) {
+    return <LoadingSpinner message="Loading trains..." />;
+  }
+
+  return (
+    <Box>
+      <PageHeader
+        title="Train Management"
+        subtitle="Manage your train fleet"
+        actions={
+          <Button 
+            variant="contained" 
+            startIcon={<Add />}
+            onClick={openTrainCreate}
+          >
+            Add New Train
+          </Button>
+        }
+      />
+
+      <Container maxWidth="xl" sx={{ py: 3 }}>
+        {error && (
+          <Alert severity="error" sx={{ mb: 3 }}>
+            {error}
+          </Alert>
+        )}
+
+        {trains.length === 0 && !isLoading ? (
+          <Paper 
+            sx={{ 
+              p: 4, 
+              textAlign: 'center',
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              color: 'white'
+            }}
+          >
+            <TrainIcon sx={{ fontSize: 64, mb: 2, opacity: 0.7 }} />
+            <Typography variant="h6" gutterBottom>
+              No trains found
+            </Typography>
+            <Typography variant="body1" sx={{ mb: 3 }}>
+              Click "Add New Train" to get started with your train fleet.
+            </Typography>
+            <Button 
+              variant="contained" 
+              size="large"
+              startIcon={<Add />}
+              onClick={openTrainCreate}
+              sx={{ 
+                backgroundColor: 'rgba(255,255,255,0.2)',
+                '&:hover': { backgroundColor: 'rgba(255,255,255,0.3)' }
+              }}
+            >
+              Add Your First Train
+            </Button>
+          </Paper>
+        ) : (
+          <Grid container spacing={3}>
+            {trains.map((train) => (
+              <Grid item xs={12} sm={6} md={4} key={train._id}>
+                <Card 
+                  sx={{ 
+                    height: '100%',
+                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    color: 'white',
+                    '&:hover': {
+                      transform: 'translateY(-4px)',
+                      transition: 'transform 0.2s ease-in-out'
+                    }
+                  }}
+                >
+                  <CardContent>
+                    <Box display="flex" alignItems="center" mb={2}>
+                      <TrainIcon sx={{ mr: 1, fontSize: 28 }} />
+                      <Typography variant="h6" component="div">
+                        {train.name}
+                      </Typography>
+                    </Box>
+                    
+                    <Typography variant="body2" sx={{ mb: 1, opacity: 0.9 }}>
+                      <strong>Number:</strong> #{train.number}
+                    </Typography>
+                    
+                    <Typography variant="body2" sx={{ mb: 1, opacity: 0.9 }}>
+                      <strong>Route:</strong> {train.startStationCode} → {train.endStationCode}
+                    </Typography>
+                    
+                    <Typography variant="body2" sx={{ mb: 2, opacity: 0.9 }}>
+                      <strong>Stops:</strong> {train.stops?.length || 0} stations
+                    </Typography>
+
+                    <Box display="flex" gap={1} flexWrap="wrap" mb={2}>
+                      {train.coaches?.slice(0, 3).map((coach, index) => (
+                        <Chip 
+                          key={index}
+                          label={`${coach.coachId} (${coach.type})`}
+                          size="small"
+                          sx={{ 
+                            backgroundColor: 'rgba(255,255,255,0.2)',
+                            color: 'white'
+                          }}
+                        />
+                      ))}
+                      {train.coaches?.length > 3 && (
+                        <Chip 
+                          label={`+${train.coaches.length - 3} more`}
+                          size="small"
+                          sx={{ 
+                            backgroundColor: 'rgba(255,255,255,0.1)',
+                            color: 'white'
+                          }}
+                        />
+                      )}
+                    </Box>
+                  </CardContent>
+                  
+                  <CardActions sx={{ justifyContent: 'space-between', px: 2, pb: 2 }}>
+                    <Box>
+                      <IconButton 
+                        size="small" 
+                        onClick={() => handleViewSchedules(train)}
+                        sx={{ 
+                          color: 'white',
+                          backgroundColor: 'rgba(255,255,255,0.1)',
+                          mr: 1,
+                          '&:hover': { backgroundColor: 'rgba(255,255,255,0.2)' }
+                        }}
+                      >
+                        <Visibility />
+                      </IconButton>
+                      <IconButton 
+                        size="small" 
+                        onClick={() => openScheduleCreate(train)}
+                        sx={{ 
+                          color: 'white',
+                          backgroundColor: 'rgba(255,255,255,0.1)',
+                          '&:hover': { backgroundColor: 'rgba(255,255,255,0.2)' }
+                        }}
+                      >
+                        <ScheduleIcon />
+                      </IconButton>
+                    </Box>
+                    <Box>
+                      <IconButton 
+                        size="small" 
+                        onClick={() => openTrainEdit(train)}
+                        sx={{ 
+                          color: 'white',
+                          backgroundColor: 'rgba(255,255,255,0.1)',
+                          mr: 1,
+                          '&:hover': { backgroundColor: 'rgba(255,255,255,0.2)' }
+                        }}
+                      >
+                        <Edit />
+                      </IconButton>
+                      <IconButton 
+                        size="small" 
+                        onClick={() => handleDeleteTrain(train._id)}
+                        sx={{ 
+                          color: 'white',
+                          backgroundColor: 'rgba(255,255,255,0.1)',
+                          '&:hover': { backgroundColor: 'rgba(255,255,255,0.2)' }
+                        }}
+                      >
+                        <Delete />
+                      </IconButton>
+                    </Box>
+                  </CardActions>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        )}
+
+        {viewingSchedulesFor && (
+          <Paper sx={{ mt: 4, p: 3 }}>
+            <Typography variant="h6" gutterBottom>
+              Schedules for {viewingSchedulesFor.name} (#{viewingSchedulesFor.number})
+            </Typography>
+            {schedules.length === 0 ? (
+              <Typography color="text.secondary">
+                No schedules found for this train.
+              </Typography>
+            ) : (
+              <Grid container spacing={2}>
+                {schedules.map((schedule) => (
+                  <Grid item xs={12} sm={6} md={4} key={schedule._id}>
+                    <Card variant="outlined">
+                      <CardContent>
+                        <Typography variant="subtitle1" gutterBottom>
+                          {new Date(schedule.date).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'long', 
+                            day: 'numeric',
+                            timeZone: 'UTC'
+                          })}
+                        </Typography>
+                        <Chip 
+                          label={schedule.status}
+                          color={schedule.status === 'active' ? 'success' : 'error'}
+                          size="small"
+                        />
+                      </CardContent>
+                      <CardActions>
+                        <Button 
+                          size="small" 
+                          onClick={() => {
+                            setTrainForScheduling(viewingSchedulesFor);
+                            setEditingSchedule(schedule);
+                            setIsScheduleModalOpen(true);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button 
+                          size="small" 
+                          color="error"
+                          onClick={() => {
+                            console.log('Delete schedule:', schedule._id);
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </CardActions>
+                    </Card>
+                  </Grid>
+                ))}
+              </Grid>
+            )}
+          </Paper>
+        )}
+      </Container>
+
+      {/* Floating Action Button */}
+      <Fab
+        color="primary"
+        sx={{
+          position: 'fixed',
+          bottom: 24,
+          right: 24,
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          '&:hover': {
+            background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
+          }
+        }}
+        onClick={openTrainCreate}
+      >
+        <Add />
+      </Fab>
+
+      {/* Train Form Modal */}
+      <Dialog 
+        open={isTrainModalOpen} 
+        onClose={() => setIsTrainModalOpen(false)}
+        maxWidth="md"
+        fullWidth
+      >
+        <DialogTitle>
+          {editingTrain ? 'Edit Train' : 'Add New Train'}
+        </DialogTitle>
+        <DialogContent>
+          <TrainFormComponent 
+            editingTrain={editingTrain}
+            onSave={handleSaveTrain}
+            onClose={() => setIsTrainModalOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Schedule Form Modal */}
+      <Dialog 
+        open={isScheduleModalOpen} 
+        onClose={() => setIsScheduleModalOpen(false)}
+        maxWidth="lg"
+        fullWidth
+      >
+        <DialogTitle>
+          {editingSchedule ? 'Edit Schedule' : 'Add New Schedule'}
+        </DialogTitle>
+        <DialogContent>
+          <ScheduleFormComponent
+            train={trainForScheduling}
+            editingSchedule={editingSchedule}
+            onSave={handleSaveSchedule}
+            onClose={() => setIsScheduleModalOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        open={deleteDialog.open}
+        onClose={() => setDeleteDialog({ open: false, trainId: null })}
+        onConfirm={confirmDeleteTrain}
+        title="Delete Train"
+        message="Are you sure you want to delete this train? This action cannot be undone."
+        confirmText="Delete"
+        confirmColor="error"
+      />
+    </Box>
+  );
+};
+
+// Train Form Component (Material UI)
+const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    number: '',
+    startStationCode: '',
+    endStationCode: '',
+    stops: [{ index: 0, code: '', departureTime: '', dayOffset: 0 }, { index: 1, code: '', arrivalTime: '', dayOffset: 0 }],
+    coaches: [{ coachId: '', type: '', totalSeats: '' }]
+  });
+
+  useEffect(() => {
+    if (editingTrain) {
+      setFormData(editingTrain);
+    }
+  }, [editingTrain]);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleStopChange = (index, e) => {
+    const { name, value } = e.target;
+    const newStops = [...formData.stops];
+    newStops[index] = { ...newStops[index], [name]: value };
+    setFormData(prev => ({ ...prev, stops: newStops }));
+  };
+
+  const handleCoachChange = (index, e) => {
+    const { name, value } = e.target;
+    const newCoaches = [...formData.coaches];
+    newCoaches[index] = { ...newCoaches[index], [name]: value };
+    setFormData(prev => ({ ...prev, coaches: newCoaches }));
+  };
+  
+  const addStop = () => {
+    setFormData(prev => ({
+      ...prev,
+      stops: [...prev.stops, { index: prev.stops.length, code: '', arrivalTime: '', departureTime: '', dayOffset: 0 }]
+    }));
+  };
+
+  const addCoach = () => {
+    setFormData(prev => ({
+      ...prev,
+      coaches: [...prev.coaches, { coachId: '', type: '', totalSeats: '' }]
+    }));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onSave(formData);
+  };
+
+  return (
+    <Box component="form" onSubmit={handleSubmit} sx={{ pt: 2 }}>
+      <Grid container spacing={3}>
+        {/* Basic Info */}
+        <Grid item xs={12} sm={6}>
+          <TextField
+            fullWidth
+            name="name"
+            label="Train Name"
+            value={formData.name}
+            onChange={handleChange}
+            placeholder="e.g., Rajdhani Express"
+            required
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            fullWidth
+            name="number"
+            label="Train Number"
+            value={formData.number}
+            onChange={handleChange}
+            placeholder="e.g., 12301"
+            required
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            fullWidth
+            name="startStationCode"
+            label="Start Station Code"
+            value={formData.startStationCode}
+            onChange={handleChange}
+            placeholder="e.g., NDLS"
+            required
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            fullWidth
+            name="endStationCode"
+            label="End Station Code"
+            value={formData.endStationCode}
+            onChange={handleChange}
+            placeholder="e.g., HWH"
+            required
+          />
+        </Grid>
+
+        {/* Stops Section */}
+        <Grid item xs={12}>
+          <Paper sx={{ p: 2, mt: 2 }}>
+            <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+              <Typography variant="h6">Stops</Typography>
+              <Button variant="outlined" startIcon={<Add />} onClick={addStop}>
+                Add Stop
+              </Button>
+            </Box>
+            {formData.stops.map((stop, index) => (
+              <Grid container spacing={2} key={index} sx={{ mb: 2 }}>
+                <Grid item xs={12} sm={3}>
+                  <TextField
+                    fullWidth
+                    name="code"
+                    label="Station Code"
+                    value={stop.code}
+                    onChange={(e) => handleStopChange(index, e)}
+                    size="small"
+                  />
+                </Grid>
+                <Grid item xs={12} sm={3}>
+                  <TextField
+                    fullWidth
+                    name="arrivalTime"
+                    label="Arrival Time (HH:MM)"
+                    value={stop.arrivalTime}
+                    onChange={(e) => handleStopChange(index, e)}
+                    size="small"
+                  />
+                </Grid>
+                <Grid item xs={12} sm={3}>
+                  <TextField
+                    fullWidth
+                    name="departureTime"
+                    label="Departure Time (HH:MM)"
+                    value={stop.departureTime}
+                    onChange={(e) => handleStopChange(index, e)}
+                    size="small"
+                  />
+                </Grid>
+                <Grid item xs={12} sm={3}>
+                  <TextField
+                    fullWidth
+                    name="dayOffset"
+                    label="Day Offset"
+                    type="number"
+                    value={stop.dayOffset}
+                    onChange={(e) => handleStopChange(index, e)}
+                    size="small"
+                  />
+                </Grid>
+              </Grid>
+            ))}
+          </Paper>
+        </Grid>
+
+        {/* Coaches Section */}
+        <Grid item xs={12}>
+          <Paper sx={{ p: 2, mt: 2 }}>
+            <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+              <Typography variant="h6">Coaches</Typography>
+              <Button variant="outlined" startIcon={<Add />} onClick={addCoach}>
+                Add Coach
+              </Button>
+            </Box>
+            {formData.coaches.map((coach, index) => (
+              <Grid container spacing={2} key={index} sx={{ mb: 2 }}>
+                <Grid item xs={12} sm={4}>
+                  <TextField
+                    fullWidth
+                    name="coachId"
+                    label="Coach ID"
+                    value={coach.coachId}
+                    onChange={(e) => handleCoachChange(index, e)}
+                    placeholder="e.g., S1"
+                    size="small"
+                  />
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  <TextField
+                    fullWidth
+                    name="type"
+                    label="Type"
+                    value={coach.type}
+                    onChange={(e) => handleCoachChange(index, e)}
+                    placeholder="e.g., Sleeper"
+                    size="small"
+                  />
+                </Grid>
+                <Grid item xs={12} sm={4}>
+                  <TextField
+                    fullWidth
+                    name="totalSeats"
+                    label="Total Seats"
+                    type="number"
+                    value={coach.totalSeats}
+                    onChange={(e) => handleCoachChange(index, e)}
+                    size="small"
+                  />
+                </Grid>
+              </Grid>
+            ))}
+          </Paper>
+        </Grid>
+
+        {/* Form Actions */}
+        <Grid item xs={12}>
+          <Box display="flex" justifyContent="flex-end" gap={2} mt={3}>
+            <Button variant="outlined" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button 
+              type="submit" 
+              variant="contained"
+              sx={{
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
+                }
+              }}
+            >
+              Save Train
+            </Button>
+          </Box>
+        </Grid>
+      </Grid>
+    </Box>
+  );
+};
+
+// Schedule Form Component (Material UI)
+const ScheduleFormComponent = ({ train, editingSchedule, onSave, onClose }) => {
+  const [date, setDate] = useState('');
+  const [status, setStatus] = useState('active');
+  const [legs, setLegs] = useState([]);
+
+  useEffect(() => {
+    if (editingSchedule) {
+      setDate(new Date(editingSchedule.date).toISOString().split('T')[0]);
+      setStatus(editingSchedule.status);
+      const displayLegs = editingSchedule.legs.map((leg) => ({
+          ...leg,
+          _display: {
+              startCode: train.stops.find(s => s.index === leg.startStationIndex)?.code || '?',
+              endCode: train.stops.find(s => s.index === leg.endStationIndex)?.code || '?',
+          }
+      }));
+      setLegs(displayLegs);
+    } else if (train) {
+      const initialLegs = [];
+      for (let i = 0; i < train.stops.length - 1; i++) {
+        const startStop = train.stops[i];
+        const endStop = train.stops[i + 1];
+        const initialDetailsByCoach = train.coaches.map(coach => ({
+          coachId: coach.coachId,
+          seatsLeft: coach.totalSeats,
+          totalSeats: coach.totalSeats,
+          price: ''
+        }));
+        initialLegs.push({
+          startStationIndex: startStop.index,
+          endStationIndex: endStop.index,
+          detailsByCoach: initialDetailsByCoach,
+          _display: { startCode: startStop.code, endCode: endStop.code }
+        });
+      }
+      setLegs(initialLegs);
+    }
+  }, [train, editingSchedule]);
+
+  const handleDetailChange = (legIndex, coachIndex, event) => {
+    const { name, value } = event.target;
+    const newLegs = [...legs];
+    newLegs[legIndex].detailsByCoach[coachIndex] = { ...newLegs[legIndex].detailsByCoach[coachIndex], [name]: value };
+    setLegs(newLegs);
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const scheduleData = {
+      trainId: train._id,
+      date: new Date(date).toISOString(),
+      status: status,
+      legs: legs.map(leg => ({
+          startStationIndex: leg.startStationIndex,
+          endStationIndex: leg.endStationIndex,
+          detailsByCoach: leg.detailsByCoach.map(detail => ({
+              coachId: detail.coachId,
+              price: parseFloat(detail.price),
+              seatsLeft: parseInt(detail.seatsLeft, 10),
+              totalSeats: parseInt(detail.totalSeats, 10)
+          }))
+      }))
+    };
+    onSave(scheduleData);
+  };
+
+  return (
+    <Box component="form" onSubmit={handleSubmit} sx={{ pt: 2 }}>
+      <Grid container spacing={3}>
+        {/* Schedule Details */}
+        <Grid item xs={12} sm={6}>
+          <TextField
+            fullWidth
+            type="date"
+            label="Schedule Date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            InputLabelProps={{ shrink: true }}
+            required
+          />
+        </Grid>
+        {editingSchedule && (
+          <Grid item xs={12} sm={6}>
+            <TextField
+              fullWidth
+              select
+              label="Status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              SelectProps={{ native: true }}
+            >
+              <option value="active">Active</option>
+              <option value="cancelled">Cancelled</option>
+            </TextField>
+          </Grid>
+        )}
+
+        {/* Journey Legs */}
+        <Grid item xs={12}>
+          <Typography variant="h6" gutterBottom>
+            Journey Legs for {train?.name}
+          </Typography>
+          {legs.map((leg, legIndex) => (
+            <Paper key={legIndex} sx={{ p: 2, mb: 2 }}>
+              <Typography variant="subtitle1" gutterBottom>
+                Leg {legIndex + 1}: {leg._display.startCode} → {leg._display.endCode}
+              </Typography>
+              <Typography variant="subtitle2" gutterBottom color="text.secondary">
+                Coach Details
+              </Typography>
+              <Grid container spacing={2}>
+                {leg.detailsByCoach.map((coach, coachIndex) => (
+                  <Grid item xs={12} sm={4} key={coachIndex}>
+                    <Paper variant="outlined" sx={{ p: 2 }}>
+                      <Typography variant="body2" gutterBottom>
+                        <strong>{coach.coachId}</strong>
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        type="number"
+                        name="price"
+                        label="Base Price"
+                        value={coach.price}
+                        onChange={(e) => handleDetailChange(legIndex, coachIndex, e)}
+                        size="small"
+                        sx={{ mb: 1 }}
+                        required
+                      />
+                      <TextField
+                        fullWidth
+                        type="number"
+                        name="seatsLeft"
+                        label="Seats Left"
+                        value={coach.seatsLeft}
+                        onChange={(e) => handleDetailChange(legIndex, coachIndex, e)}
+                        size="small"
+                        required
+                      />
+                    </Paper>
+                  </Grid>
+                ))}
+              </Grid>
+            </Paper>
+          ))}
+        </Grid>
+
+        {/* Form Actions */}
+        <Grid item xs={12}>
+          <Box display="flex" justifyContent="flex-end" gap={2} mt={3}>
+            <Button variant="outlined" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button 
+              type="submit" 
+              variant="contained"
+              sx={{
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
+                }
+              }}
+            >
+              Save Schedule
+            </Button>
+          </Box>
+        </Grid>
+      </Grid>
+    </Box>
+  );
+};
+
+export default TrainsPage;

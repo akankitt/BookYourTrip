@@ -417,8 +417,6 @@ exports.getBookingStatus = async (req, res) => {
 };
 
 
-// ...existing code...
-
 exports.cancelBooking = async (req, res) => {
     const { bookingId } = req.params;
     const userInfoHeader = req.headers['x-user-info'];
@@ -585,5 +583,82 @@ exports.getUserBookings = async (req, res) => {
     } catch (error) {
         console.error("Get user bookings error:", error);
         res.status(500).json({ error: 'Failed to fetch user bookings.' });
+    }
+};
+
+// Simple revenue endpoint for provider dashboard
+exports.getProviderRevenue = async (req, res) => {
+    const userInfoHeader = req.headers['x-user-info'];
+    
+    if (!userInfoHeader) {
+        return res.status(401).json({ error: 'Not authorized, no user info provided.' });
+    }
+
+    let userInfo;
+    try {
+        userInfo = JSON.parse(userInfoHeader);
+    } catch (parseError) {
+        return res.status(400).json({ error: 'Invalid user info format.' });
+    }
+
+    if (!userInfo?.userId || userInfo.role !== 'provider') {
+        return res.status(403).json({ error: 'Access denied. Provider role required.' });
+    }
+
+    const providerId = userInfo.userId;
+
+    try {
+        // Get provider's trains
+        const providerTrains = await Train.find({ providerId: new ObjectId(providerId) });
+        const trainIds = providerTrains.map(train => train._id);
+
+        if (trainIds.length === 0) {
+            return res.json({
+                success: true,
+                revenue: {
+                    totalRevenue: 0,
+                    totalBookings: 0,
+                    confirmedBookings: 0
+                }
+            });
+        }
+
+        // Get revenue from confirmed bookings
+        const revenueData = await Booking.aggregate([
+            {
+                $match: {
+                    trainId: { $in: trainIds },
+                    status: { $in: ['CONFIRMED', 'RESERVED'] }
+                }
+            },
+            {
+                $group: {
+                    _id: null,
+                    totalRevenue: { $sum: '$finalPrice' },
+                    totalBookings: { $sum: 1 }
+                }
+            }
+        ]);
+
+        // Get confirmed bookings count
+        const confirmedCount = await Booking.countDocuments({
+            trainId: { $in: trainIds },
+            status: 'CONFIRMED'
+        });
+
+        const result = revenueData[0] || { totalRevenue: 0, totalBookings: 0 };
+
+        res.json({ 
+            success: true, 
+            revenue: {
+                totalRevenue: result.totalRevenue || 0,
+                totalBookings: result.totalBookings || 0,
+                confirmedBookings: confirmedCount
+            }
+        });
+
+    } catch (error) {
+        console.error('Error fetching provider revenue:', error);
+        res.status(500).json({ error: 'Failed to fetch revenue data.' });
     }
 };
