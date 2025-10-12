@@ -2,7 +2,7 @@ require('dotenv').config({ path: __dirname + '/../../envs/booking.env' });
 const express = require('express');
 const morgan = require('morgan');
 const mongoose = require('mongoose');
-const { connectQueue } = require('./services/queue');
+const { connectQueue, onConnected } = require('./services/queue');
 const verifyInternalRequest = require('./middlewares/verifyInternalRequest');
 const bookingRoutes = require('./routes/bookingRoutes');
 
@@ -13,10 +13,23 @@ app.use(express.json());
 const startApiServer = async () => {
     try {
         await mongoose.connect(process.env.MONGO_URI);
-        console.log('✓ API Server connected to MongoDB.');
+        console.log('[API] ✓ API Server connected to MongoDB.');
+        
+        onConnected(() => {
+            console.log('[API] ✓ RabbitMQ connection (re)established.');
+        });
+
+        // Start the RabbitMQ connection process
+        console.log('[API] ... Attempting to connect to RabbitMQ...');
         await connectQueue();
+
+        // The server will start listening immediately, but requests requiring
+        // the queue will fail until the connection is established.
+        // For a more robust setup, you could delay listening until the
+        // 'connected' event, but this is simpler.
+
     } catch (error) {
-        console.error('✗ API Server failed to connect to DB or Queue.', error);
+        console.error('✗ API Server failed during initial setup.', error);
         process.exit(1);
     }
       

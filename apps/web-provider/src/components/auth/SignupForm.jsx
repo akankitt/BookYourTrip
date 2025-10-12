@@ -26,10 +26,6 @@ import {
   Lock, 
   Person,
   Business,
-  Google,
-  Facebook,
-  Twitter,
-  GitHub,
   CheckCircleOutline,
   SecurityOutlined,
   Speed,
@@ -287,27 +283,6 @@ const SignupForm = () => {
                   >
                     {isLoading ? 'Creating Account...' : 'Sign Up'}
                   </Button>
-
-                  <Divider sx={formUtilityStyles.divider}>
-                    <Typography {...authTypographyStyles.dividerText}>
-                      or sign up with
-                    </Typography>
-                  </Divider>
-
-                  <Stack {...socialButtonsStyles.container}>
-                    <IconButton sx={socialButtonsStyles.facebook}>
-                      <Facebook />
-                    </IconButton>
-                    <IconButton sx={socialButtonsStyles.twitter}>
-                      <Twitter />
-                    </IconButton>
-                    <IconButton sx={socialButtonsStyles.google}>
-                      <Google />
-                    </IconButton>
-                    <IconButton sx={socialButtonsStyles.github}>
-                      <GitHub />
-                    </IconButton>
-                  </Stack>
 
                   <Typography {...authTypographyStyles.navigationText}>
                     Already have an account?{' '}

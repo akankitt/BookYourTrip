@@ -419,7 +419,7 @@ const DashboardPage = () => {
       number: '',
       startStationCode: '',
       endStationCode: '',
-      stops: [{ index: 0, code: '', departureTime: '' }, { index: 1, code: '', arrivalTime: '' }],
+      stops: [{ index: 0, code: '', departureTime: '', dayOffset: 0 }, { index: 1, code: '', arrivalTime: '', dayOffset: 0 }],
       coaches: [{ coachId: '', type: '', totalSeats: '' }]
     });
 
@@ -451,7 +451,7 @@ const DashboardPage = () => {
     const addStop = () => {
       setFormData(prev => ({
         ...prev,
-        stops: [...prev.stops, { index: prev.stops.length, code: '', arrivalTime: '', departureTime: '' }]
+        stops: [...prev.stops, { index: prev.stops.length, code: '', arrivalTime: '', departureTime: '', dayOffset: 0 }]
       }));
     };
 

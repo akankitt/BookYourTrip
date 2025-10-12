@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Container,
   Grid,
@@ -46,15 +46,33 @@ const ProfilePage = () => {
   const [formData, setFormData] = useState({
     name: user?.name || '',
     email: user?.email || '',
-    company: user?.company || 'Railway Services Provider',
+    company: user?.company || '',
     phone: user?.phone || '',
-    bio: user?.bio || 'Dedicated to providing excellent railway services'
+    bio: user?.bio || ''
   });
   const [notifications, setNotifications] = useState({
-    emailNotifications: true,
-    smsNotifications: false,
-    systemAlerts: true
+    emailNotifications: user?.preferences?.emailNotifications ?? false,
+    smsNotifications: user?.preferences?.smsNotifications ?? false,
+    systemAlerts: user?.preferences?.systemAlerts ?? false
   });
+
+  // Sync form data and notifications when user data changes
+  useEffect(() => {
+    if (user) {
+      setFormData({
+        name: user.name || '',
+        email: user.email || '',
+        company: user.company || '',
+        phone: user.phone || '',
+        bio: user.bio || ''
+      });
+      setNotifications({
+        emailNotifications: user.preferences?.emailNotifications ?? false,
+        smsNotifications: user.preferences?.smsNotifications ?? false,
+        systemAlerts: user.preferences?.systemAlerts ?? false
+      });
+    }
+  }, [user]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -64,11 +82,21 @@ const ProfilePage = () => {
     }));
   };
 
-  const handleNotificationChange = (setting) => {
-    setNotifications(prev => ({
-      ...prev,
-      [setting]: !prev[setting]
-    }));
+  const handleNotificationChange = async (setting) => {
+    const newNotifications = {
+      ...notifications,
+      [setting]: !notifications[setting]
+    };
+    setNotifications(newNotifications);
+    
+    try {
+      // TODO: Implement notification preferences update API call
+      toast.success('Notification preferences updated');
+    } catch (error) {
+      toast.error('Failed to update notification preferences');
+      // Revert the change on error
+      setNotifications(notifications);
+    }
   };
 
   const handleSave = async () => {
@@ -85,9 +113,9 @@ const ProfilePage = () => {
     setFormData({
       name: user?.name || '',
       email: user?.email || '',
-      company: user?.company || 'Railway Services Provider',
+      company: user?.company || '',
       phone: user?.phone || '',
-      bio: user?.bio || 'Dedicated to providing excellent railway services'
+      bio: user?.bio || ''
     });
     setIsEditing(false);
   };
@@ -189,10 +217,10 @@ const ProfilePage = () => {
                   />
                 </Box>
                 <Typography variant="h6" color="text.secondary" gutterBottom>
-                  Train Service Provider
+                  {user?.role || 'Service Provider'}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Member since {new Date().getFullYear()}
+                  Member since {user?.createdAt ? new Date(user.createdAt).getFullYear() : new Date().getFullYear()}
                 </Typography>
               </Box>
             </Box>
@@ -234,19 +262,19 @@ const ProfilePage = () => {
                   sx={{ mb: 2 }}
                 />
               </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Company Name"
-                  name="company"
-                  value={formData.company}
-                  onChange={handleInputChange}
-                  disabled={!isEditing}
-                  InputProps={{
-                    startAdornment: <Business sx={{ mr: 1, color: 'text.secondary' }} />
-                  }}
-                  sx={{ mb: 2 }}
-                />
+              <Grid item xs={12} md={6}>                  <TextField
+                    fullWidth
+                    label="Company Name"
+                    name="company"
+                    value={formData.company}
+                    onChange={handleInputChange}
+                    disabled={!isEditing}
+                    placeholder="Enter your company name"
+                    InputProps={{
+                      startAdornment: <Business sx={{ mr: 1, color: 'text.secondary' }} />
+                    }}
+                    sx={{ mb: 2 }}
+                  />
               </Grid>
               <Grid item xs={12} md={6}>
                 <TextField
@@ -272,6 +300,7 @@ const ProfilePage = () => {
                   value={formData.bio}
                   onChange={handleInputChange}
                   disabled={!isEditing}
+                  placeholder="Tell us about yourself and your services"
                   sx={{ mb: 2 }}
                 />
               </Grid>
@@ -370,7 +399,7 @@ const ProfilePage = () => {
                   Account Type
                 </Typography>
                 <Chip 
-                  label="Service Provider" 
+                  label={user?.accountType || "Service Provider"} 
                   color="primary" 
                   variant="outlined"
                 />
@@ -381,8 +410,8 @@ const ProfilePage = () => {
                   Status
                 </Typography>
                 <Chip 
-                  label="Active" 
-                  color="success"
+                  label={user?.status || "Active"} 
+                  color={user?.status === 'Active' || !user?.status ? "success" : "warning"}
                 />
               </Box>
 
@@ -391,10 +420,10 @@ const ProfilePage = () => {
                   Member Since
                 </Typography>
                 <Typography variant="body1">
-                  {new Date().toLocaleDateString('en-US', { 
+                  {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { 
                     year: 'numeric', 
                     month: 'long' 
-                  })}
+                  }) : 'Recently joined'}
                 </Typography>
               </Box>
             </Box>

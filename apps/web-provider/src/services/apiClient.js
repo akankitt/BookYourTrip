@@ -166,6 +166,17 @@ export const deleteSchedule = async (scheduleId) => {
     return data;
 };
 
+// --- Pricing Service ---
+export const calculatePrice = async (scheduleId, fromIndex, toIndex, coachId) => {
+    const { data } = await apiClient.post('/api/pricing/calculate-price', {
+        scheduleId,
+        fromIndex,
+        toIndex,
+        coachId
+    });
+    return data;
+};
+
 // --- Revenue Service ---
 export const getProviderRevenue = async () => {
     const { data } = await apiClient.get('/api/booking/provider/revenue');

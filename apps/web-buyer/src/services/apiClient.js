@@ -120,3 +120,18 @@ export const cancelBooking = async (bookingId) => {
     const { data } = await apiClient.delete(`/api/booking/${bookingId}`);
     return data;
 };
+
+/**
+ * Sends a message to the AI agent and gets a response.
+ * @param {string} query - The user's message.
+ * @param {string} [conversationId] - The ID of the ongoing conversation.
+ */
+export const sendChatMessage = async (query, conversationId) => {
+  const payload = { query };
+  if (conversationId) {
+    payload.conversationId = conversationId;
+  }
+  // The endpoint is /api/agent/chat based on your gateway and agent routes
+  const { data } = await apiClient.post('/api/agent/chat', payload);
+  return data; // Expected to return { response, conversationId }
+};

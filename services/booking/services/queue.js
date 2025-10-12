@@ -1,47 +1,73 @@
 // services/queue.js
 
 const amqplib = require('amqplib');
+const EventEmitter = require('events');
 
+const connectionEmitter = new EventEmitter();
 let channel = null;
+let connection = null;
+let isConnecting = false;
+const MAX_RETRY_DELAY = 30000; // 30 seconds
+
+const connectWithRetry = async (url, queues) => {
+    if (isConnecting) return;
+    isConnecting = true;
+    let attempt = 0;
+
+    while (true) {
+        try {
+            connection = await amqplib.connect(url);
+            channel = await connection.createChannel();
+
+            for (const queue of queues) {
+                await channel.assertQueue(queue, { durable: true });
+            }
+            
+            console.log(`✓ Connected to RabbitMQ. Queues asserted: ${queues.join(', ')}`);
+
+            connection.on('error', (err) => {
+                console.error('✗ RabbitMQ connection error:', err.message);
+            });
+
+            connection.on('close', () => {
+                console.error('✗ RabbitMQ connection closed. Attempting to reconnect...');
+                channel = null;
+                connection = null;
+                connectWithRetry(url, queues);
+            });
+            
+            isConnecting = false;
+            connectionEmitter.emit('connected'); // Notify listeners
+            return;
+
+        } catch (error) {
+            const delay = Math.min(1000 * Math.pow(2, attempt), MAX_RETRY_DELAY);
+            console.error(`✗ Failed to connect to RabbitMQ (attempt ${++attempt}). Retrying in ${delay / 1000}s...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+        }
+    }
+};
+
 
 const connectQueue = async () => {
     const bookingQueue = process.env.BOOKING_QUEUE_NAME;
     const paymentQueue = process.env.PAYMENT_CONFIRMATION_QUEUE_NAME;
-    const seatReleaseQueue = process.env.SEAT_RELEASE_QUEUE_NAME; // <-- Added
+    const seatReleaseQueue = process.env.SEAT_RELEASE_QUEUE_NAME;
     const queueUrl = process.env.QUEUE_URL;
 
     if (!queueUrl) {
-        throw new Error('QUEUE_URL environment variable is not configured.');
-    }
-
-    // <-- Modified Error Check
-    if (!bookingQueue || !paymentQueue || !seatReleaseQueue) {
-        throw new Error('Queue names are not configured. Set BOOKING_QUEUE_NAME, PAYMENT_CONFIRMATION_QUEUE_NAME, and SEAT_RELEASE_QUEUE_NAME.');
-    }
-
-    try {
-        const conn = await amqplib.connect(queueUrl);
-        channel = await conn.createChannel();
-
-        // Assert all required queues
-        await channel.assertQueue(bookingQueue, { durable: true });
-        await channel.assertQueue(paymentQueue, { durable: true });
-        await channel.assertQueue(seatReleaseQueue, { durable: true }); // <-- Added
-
-        // <-- Modified Log Message
-        console.log(`✓ Connected to RabbitMQ. Queues asserted: ${bookingQueue}, ${paymentQueue}, ${seatReleaseQueue}`);
-
-        conn.on('error', (err) => {
-            console.error('✗ RabbitMQ connection error:', err);
-        });
-
-        conn.on('close', () => {
-            console.error('✗ RabbitMQ connection closed unexpectedly.');
-        });
-    } catch (error) {
-        console.error('✗ CRITICAL: Failed to connect to RabbitMQ.', error);
+        console.error('✗ QUEUE_URL environment variable is not configured. Cannot connect to RabbitMQ.');
         process.exit(1);
     }
+
+    const queues = [bookingQueue, paymentQueue, seatReleaseQueue].filter(Boolean);
+    if (queues.length < 3) {
+        console.error('✗ Queue names are not fully configured. Set BOOKING_QUEUE_NAME, PAYMENT_CONFIRMATION_QUEUE_NAME, and SEAT_RELEASE_QUEUE_NAME.');
+        process.exit(1);
+    }
+
+    // Start connection process but don't wait for it to complete here
+    connectWithRetry(queueUrl, queues);
 };
 
 const sendToQueue = (queueName, jobData) => {
@@ -61,4 +87,9 @@ const sendToQueue = (queueName, jobData) => {
     }
 };
 
-module.exports = { connectQueue, sendToQueue, getChannel: () => channel };
+module.exports = {
+    connectQueue,
+    sendToQueue,
+    getChannel: () => channel,
+    onConnected: (listener) => connectionEmitter.on('connected', listener),
+};

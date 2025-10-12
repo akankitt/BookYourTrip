@@ -19,6 +19,11 @@ export const AuthProvider = ({ children }) => {
         
         // If the refresh is successful, fetch the user's data
         const userData = await getMe();
+        if (userData.role !== 'buyer') {
+          await apiLogout();
+          setUser(null);
+          return;
+        }
         setUser(userData);
       } catch (error) {
         console.log("No active session found.");
@@ -41,6 +46,11 @@ export const AuthProvider = ({ children }) => {
     await apiLogin(email, password);
     // After login, fetch user data to populate the context
     const userData = await getMe();
+    if (userData.role !== 'buyer') {
+      await apiLogout();
+      setUser(null);
+      throw new Error("Invalid credentials for this site.");
+    }
     setUser(userData);
   };
 

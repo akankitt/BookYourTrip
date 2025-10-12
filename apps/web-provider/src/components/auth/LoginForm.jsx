@@ -24,10 +24,6 @@ import {
   VisibilityOff, 
   Email, 
   Lock,
-  Google,
-  Facebook,
-  Twitter,
-  GitHub,
   Train,
   CheckCircleOutline,
   SecurityOutlined,
@@ -255,27 +251,6 @@ const LoginForm = () => {
                   >
                     {isLoading ? 'Signing In...' : 'Sign In'}
                   </Button>
-
-                  <Divider sx={formUtilityStyles.divider}>
-                    <Typography {...authTypographyStyles.dividerText}>
-                      or sign in with
-                    </Typography>
-                  </Divider>
-
-                  <Stack {...socialButtonsStyles.container}>
-                    <IconButton sx={socialButtonsStyles.facebook}>
-                      <Facebook />
-                    </IconButton>
-                    <IconButton sx={socialButtonsStyles.twitter}>
-                      <Twitter />
-                    </IconButton>
-                    <IconButton sx={socialButtonsStyles.google}>
-                      <Google />
-                    </IconButton>
-                    <IconButton sx={socialButtonsStyles.github}>
-                      <GitHub />
-                    </IconButton>
-                  </Stack>
 
                   <Typography {...authTypographyStyles.navigationText}>
                     Don't have an account?{' '}

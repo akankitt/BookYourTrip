@@ -7,27 +7,24 @@ import {
   Avatar,
   Menu,
   MenuItem,
-  Badge,
   Box,
   useTheme,
   useMediaQuery,
 } from '@mui/material';
 import {
   Menu as MenuIcon,
-  Notifications,
   AccountCircle,
   Logout,
   Person,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { logout } from '../../services/apiClient';
 import Logo from '../common/Logo';
 import toast from 'react-hot-toast';
 
 const Header = ({ onDrawerToggle }) => {
   const [anchorEl, setAnchorEl] = useState(null);
-  const { user, setUser } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -43,7 +40,6 @@ const Header = ({ onDrawerToggle }) => {
   const handleLogout = async () => {
     try {
       await logout();
-      setUser(null);
       navigate('/login');
       toast.success('Logged out successfully');
     } catch (error) {
@@ -87,12 +83,6 @@ const Header = ({ onDrawerToggle }) => {
           <Box sx={{ flexGrow: 1 }} />
 
         <Box display="flex" alignItems="center" gap={1}>
-          <IconButton color="inherit">
-            <Badge badgeContent={3} color="error">
-              <Notifications />
-            </Badge>
-          </IconButton>
-
           <IconButton
             size="large"
             edge="end"

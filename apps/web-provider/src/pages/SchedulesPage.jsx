@@ -37,7 +37,8 @@ import {
   getSchedulesForTrain,
   createSchedule,
   updateSchedule,
-  deleteSchedule
+  deleteSchedule,
+  calculatePrice
 } from '../services/apiClient';
 import PageHeader from '../components/common/PageHeader';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -166,23 +167,56 @@ const SchedulesPage = () => {
       status: 'active',
       legs: []
     });
+    
+    // Provider pricing controls state
+    const [pricingControls, setPricingControls] = useState({
+      basePriceMultiplier: 1.0,
+      seasonalAdjustment: 'normal'
+    });
 
-    // Generate legs array based on train stops and coaches
-    const generateLegs = (train) => {
+    // Generate legs array based on train stops and coaches with base pricing
+    const generateLegs = (train, useProviderControls = false) => {
       if (!train?.stops || !train?.coaches || train.stops.length < 2) {
         return [];
       }
 
       const numberOfLegs = train.stops.length - 1;
       
+      // Get seasonal multiplier
+      const seasonalMultipliers = {
+        'off-peak': 0.9,    // -10%
+        'normal': 1.0,      // No change
+        'peak': 1.2,        // +20%
+        'festival': 1.35    // +35%
+      };
+      
+      const seasonalMultiplier = seasonalMultipliers[pricingControls.seasonalAdjustment] || 1.0;
+      
       const legs = [];
       for (let i = 0; i < numberOfLegs; i++) {
-        const detailsByCoach = train.coaches.map(coach => ({
-          coachId: coach.coachId,
-          seatsLeft: coach.totalSeats, // Initially all seats are available
-          totalSeats: coach.totalSeats,
-          price: 100 // Default price, can be customized later
-        }));
+        const detailsByCoach = train.coaches.map(coach => {
+          // Calculate base price based on leg distance and coach type
+          let basePrice = 50 + (i * 10); // Base price increases with distance
+          
+          // Coach type multipliers
+          if (coach.coachId.toLowerCase().includes('ac')) {
+            basePrice *= 1.5; // AC coaches cost 50% more
+          } else if (coach.coachId.toLowerCase().includes('sleeper')) {
+            basePrice *= 1.2; // Sleeper coaches cost 20% more
+          }
+          
+          // Apply provider controls if requested
+          if (useProviderControls) {
+            basePrice = basePrice * pricingControls.basePriceMultiplier * seasonalMultiplier;
+          }
+          
+          return {
+            coachId: coach.coachId,
+            seatsLeft: coach.totalSeats,
+            totalSeats: coach.totalSeats,
+            price: Math.round(basePrice)
+          };
+        });
         
         legs.push({
           startStationIndex: i,
@@ -194,6 +228,54 @@ const SchedulesPage = () => {
       return legs;
     };
 
+    // Apply provider pricing controls to existing legs
+    const applyProviderPricingControls = () => {
+      if (!formData.legs || formData.legs.length === 0) {
+        toast.error('Please generate legs first');
+        return;
+      }
+
+      const seasonalMultipliers = {
+        'off-peak': 0.9,    // -10%
+        'normal': 1.0,      // No change
+        'peak': 1.2,        // +20%
+        'festival': 1.35    // +35%
+      };
+      
+      const seasonalMultiplier = seasonalMultipliers[pricingControls.seasonalAdjustment] || 1.0;
+
+      const updatedLegs = formData.legs.map((leg, legIndex) => {
+        // Calculate base price based on distance (leg index affects pricing)
+        const basePrice = 50 + (legIndex * 10);
+        
+        const updatedDetailsByCoach = leg.detailsByCoach.map((coachDetail) => {
+          // Different coach types have different base pricing
+          let coachMultiplier = 1.0;
+          if (coachDetail.coachId.toLowerCase().includes('ac')) {
+            coachMultiplier = 1.5; // AC coaches cost 50% more
+          } else if (coachDetail.coachId.toLowerCase().includes('sleeper')) {
+            coachMultiplier = 1.2; // Sleeper coaches cost 20% more
+          }
+          
+          // Apply all provider controls
+          const finalPrice = basePrice * coachMultiplier * pricingControls.basePriceMultiplier * seasonalMultiplier;
+          
+          return {
+            ...coachDetail,
+            price: Math.round(finalPrice)
+          };
+        });
+        
+        return {
+          ...leg,
+          detailsByCoach: updatedDetailsByCoach
+        };
+      });
+
+      setFormData(prev => ({ ...prev, legs: updatedLegs }));
+      toast.success('Provider pricing controls applied successfully!');
+    };
+
     useEffect(() => {
       if (editingSchedule) {
         setFormData({
@@ -201,7 +283,7 @@ const SchedulesPage = () => {
           date: editingSchedule.date ? new Date(editingSchedule.date).toISOString().split('T')[0] : ''
         });
       } else if (train) {
-        const legs = generateLegs(train);
+        const legs = generateLegs(train, false); // Don't apply provider controls initially
         setFormData(prev => ({ 
           ...prev, 
           trainId: train._id,
@@ -273,6 +355,124 @@ const SchedulesPage = () => {
           </Grid>
         </Grid>
 
+        {/* Provider Pricing Control Section */}
+        <Card sx={{ mt: 2, p: 2, bgcolor: 'rgba(255, 193, 7, 0.1)', border: '1px solid rgba(255, 193, 7, 0.3)' }}>
+          <Typography variant="h6" gutterBottom color="warning.main">
+            💰 Provider Pricing Control
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            As a provider, you have control over the <strong>base prices</strong> for each route segment and coach type. 
+            The system will apply dynamic pricing on top of your base prices.
+          </Typography>
+          
+          <Grid container spacing={2}>
+            <Grid item xs={12} md={6}>
+              <TextField
+                fullWidth
+                label="Base Price Multiplier"
+                type="number"
+                value={pricingControls.basePriceMultiplier}
+                onChange={(e) => setPricingControls(prev => ({ 
+                  ...prev, 
+                  basePriceMultiplier: parseFloat(e.target.value) || 1.0 
+                }))}
+                inputProps={{ min: 0.5, max: 3.0, step: 0.1 }}
+                helperText="Adjust your overall pricing (0.5 = 50% of calculated, 2.0 = 200%)"
+                sx={{ mb: 1 }}
+              />
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <TextField
+                fullWidth
+                label="Peak Season Adjustment"
+                select
+                value={pricingControls.seasonalAdjustment}
+                onChange={(e) => setPricingControls(prev => ({ 
+                  ...prev, 
+                  seasonalAdjustment: e.target.value 
+                }))}
+                SelectProps={{ native: true }}
+                helperText="Apply seasonal pricing adjustments"
+              >
+                <option value="off-peak">Off Peak (-10%)</option>
+                <option value="normal">Normal Season</option>
+                <option value="peak">Peak Season (+20%)</option>
+                <option value="festival">Festival Season (+35%)</option>
+              </TextField>
+            </Grid>
+          </Grid>
+          
+          {/* Apply Pricing Controls Button */}
+          <Box sx={{ mt: 2, textAlign: 'center' }}>
+            <Button
+              variant="contained"
+              onClick={applyProviderPricingControls}
+              disabled={!formData.legs || formData.legs.length === 0}
+              sx={{
+                background: 'linear-gradient(135deg, #ff9800 0%, #f57c00 100%)',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #f57c00 0%, #ef6c00 100%)',
+                }
+              }}
+            >
+              Apply Pricing Controls to All Legs
+            </Button>
+            <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 1 }}>
+              This will update all leg prices based on your multiplier and seasonal settings
+            </Typography>
+          </Box>
+        </Card>
+
+        {/* Pricing Summary Display */}
+        {formData.legs.length > 0 && (
+          <Card sx={{ mt: 2, p: 2, bgcolor: 'rgba(76, 175, 80, 0.1)', border: '1px solid rgba(76, 175, 80, 0.3)' }}>
+            <Typography variant="h6" gutterBottom color="success.main">
+              📊 Your Current Pricing Settings
+            </Typography>
+            
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={4}>
+                <Box sx={{ p: 2, bgcolor: 'white', borderRadius: 1 }}>
+                  <Typography variant="body2" color="text.secondary">Base Price Multiplier</Typography>
+                  <Typography variant="h6" color="primary">{pricingControls.basePriceMultiplier}x</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {pricingControls.basePriceMultiplier < 1.0 ? 'Budget Pricing' : 
+                     pricingControls.basePriceMultiplier > 1.5 ? 'Premium Pricing' : 'Standard Pricing'}
+                  </Typography>
+                </Box>
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <Box sx={{ p: 2, bgcolor: 'white', borderRadius: 1 }}>
+                  <Typography variant="body2" color="text.secondary">Seasonal Adjustment</Typography>
+                  <Typography variant="h6" color="primary">
+                    {pricingControls.seasonalAdjustment === 'off-peak' ? '-10%' :
+                     pricingControls.seasonalAdjustment === 'peak' ? '+20%' :
+                     pricingControls.seasonalAdjustment === 'festival' ? '+35%' : 'Normal'}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {pricingControls.seasonalAdjustment.charAt(0).toUpperCase() + pricingControls.seasonalAdjustment.slice(1)} Season
+                  </Typography>
+                </Box>
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <Box sx={{ p: 2, bgcolor: 'white', borderRadius: 1 }}>
+                  <Typography variant="body2" color="text.secondary">Total Provider Effect</Typography>
+                  <Typography variant="h6" color="primary">
+                    {(() => {
+                      const seasonalMultipliers = { 'off-peak': 0.9, 'normal': 1.0, 'peak': 1.2, 'festival': 1.35 };
+                      const total = pricingControls.basePriceMultiplier * seasonalMultipliers[pricingControls.seasonalAdjustment];
+                      return total > 1 ? `+${Math.round((total - 1) * 100)}%` : `${Math.round((total - 1) * 100)}%`;
+                    })()}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Combined multiplier effect
+                  </Typography>
+                </Box>
+              </Grid>
+            </Grid>
+          </Card>
+        )}
+
         {train && (
           <>
             <Card sx={{ mt: 2, p: 2, bgcolor: 'grey.50' }}>
@@ -295,15 +495,78 @@ const SchedulesPage = () => {
 
             {formData.legs.length > 0 && (
               <Card sx={{ mt: 2, p: 2, bgcolor: 'success.50' }}>
-                <Typography variant="h6" gutterBottom color="success.main">
-                  ✅ Schedule Legs Generated
-                </Typography>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+                  <Typography variant="h6" gutterBottom color="success.main">
+                    ✅ Schedule Legs Generated
+                  </Typography>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    onClick={applyProviderPricingControls}
+                    sx={{ 
+                      color: 'primary.main',
+                      borderColor: 'primary.main',
+                      '&:hover': {
+                        bgcolor: 'primary.50'
+                      }
+                    }}
+                  >
+                    Recalculate Pricing
+                  </Button>
+                </Box>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                   {formData.legs.length} leg{formData.legs.length !== 1 ? 's' : ''} created for {train.stops?.length - 1} route segment{train.stops?.length - 1 !== 1 ? 's' : ''}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                   Each leg has pricing for {train.coaches?.length} coach{train.coaches?.length !== 1 ? 'es' : ''}
                 </Typography>
+                
+                {/* Enhanced Pricing Information */}
+                <Box sx={{ p: 2, bgcolor: 'rgba(33, 150, 243, 0.1)', borderRadius: 1, mb: 2 }}>
+                  <Typography variant="subtitle2" color="primary" gutterBottom>
+                    💰 How Pricing Works in Your System
+                  </Typography>
+                  
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.875rem', mb: 1, fontWeight: 'medium' }}>
+                      🏢 <strong>Provider Control (You):</strong>
+                    </Typography>
+                    <Box sx={{ ml: 2, mb: 1.5 }}>
+                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                        • Set <strong>base prices</strong> for each route segment and coach type
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                        • Apply <strong>seasonal adjustments</strong> (peak, off-peak, festival)
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                        • Control <strong>pricing multipliers</strong> to adjust competitiveness
+                      </Typography>
+                    </Box>
+                  </Box>
+
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.875rem', mb: 1, fontWeight: 'medium' }}>
+                      🤖 <strong>System Dynamic Pricing (Automatic):</strong>
+                    </Typography>
+                    <Box sx={{ ml: 2 }}>
+                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                        • <strong>Urgency Surcharge:</strong> Prices increase closer to departure (up to +50%)
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                        • <strong>Demand Pricing:</strong> Higher prices when seats fill up (up to +80%)
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                        • <strong>Day Surcharges:</strong> Weekends and Fridays cost more (+15-20%)
+                      </Typography>
+                    </Box>
+                  </Box>
+
+                  <Box sx={{ p: 1.5, bgcolor: 'rgba(76, 175, 80, 0.1)', borderRadius: 1, border: '1px solid rgba(76, 175, 80, 0.3)' }}>
+                    <Typography variant="caption" color="success.main" sx={{ fontWeight: 'bold' }}>
+                      💡 Final Customer Price = Your Base Price × Your Multipliers × System Dynamic Factors
+                    </Typography>
+                  </Box>
+                </Box>
                 
                 {/* Enhanced Explanation of legs */}
                 <Box sx={{ p: 2, bgcolor: 'rgba(25, 118, 210, 0.1)', borderRadius: 1, mb: 2 }}>
@@ -429,23 +692,46 @@ const SchedulesPage = () => {
                   </Typography>
                 </Box>
 
-                {/* Leg details summary */}
+                {/* Leg details with editable pricing */}
                 <Typography variant="subtitle2" gutterBottom>
-                  Pricing Configuration:
+                  Pricing Configuration (Editable):
                 </Typography>
                 {formData.legs.map((leg, legIndex) => (
-                  <Box key={legIndex} sx={{ mb: 1, p: 1, bgcolor: 'rgba(76, 175, 80, 0.1)', borderRadius: 1 }}>
-                    <Typography variant="body2" fontWeight="medium">
+                  <Card key={legIndex} sx={{ mb: 2, p: 2, bgcolor: 'rgba(76, 175, 80, 0.05)', border: '1px solid rgba(76, 175, 80, 0.2)' }}>
+                    <Typography variant="body2" fontWeight="medium" gutterBottom>
                       Leg {legIndex + 1}: {train.stops?.[legIndex]?.stationCode} → {train.stops?.[legIndex + 1]?.stationCode}
                     </Typography>
-                    <Box sx={{ ml: 2, mt: 0.5 }}>
+                    
+                    <Grid container spacing={2}>
                       {leg.detailsByCoach.map((coach, coachIndex) => (
-                        <Typography key={coachIndex} variant="caption" display="block" color="text.secondary">
-                          Coach {coach.coachId}: ₹{coach.price} per seat ({coach.seatsLeft}/{coach.totalSeats} seats available)
-                        </Typography>
+                        <Grid item xs={12} md={6} key={coachIndex}>
+                          <Box sx={{ p: 2, bgcolor: 'white', borderRadius: 1, border: '1px solid rgba(0,0,0,0.1)' }}>
+                            <Typography variant="caption" color="text.secondary" gutterBottom>
+                              Coach {coach.coachId} ({coach.seatsLeft}/{coach.totalSeats} seats)
+                            </Typography>
+                            <TextField
+                              fullWidth
+                              label={`Price per seat (₹)`}
+                              type="number"
+                              value={coach.price}
+                              onChange={(e) => {
+                                const newPrice = parseFloat(e.target.value) || 0;
+                                const updatedLegs = [...formData.legs];
+                                updatedLegs[legIndex].detailsByCoach[coachIndex].price = newPrice;
+                                setFormData(prev => ({ ...prev, legs: updatedLegs }));
+                              }}
+                              inputProps={{ min: 10, max: 5000, step: 10 }}
+                              size="small"
+                              sx={{ mt: 1 }}
+                            />
+                            <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                              System will apply dynamic pricing on top of this base price
+                            </Typography>
+                          </Box>
+                        </Grid>
                       ))}
-                    </Box>
-                  </Box>
+                    </Grid>
+                  </Card>
                 ))}
               </Card>
             )}
