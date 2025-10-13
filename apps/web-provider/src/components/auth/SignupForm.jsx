@@ -54,7 +54,6 @@ const SignupForm = () => {
     name: '',
     email: '',
     password: '',
-    agreeToNewsletter: false,
   });
   const [errors, setErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
@@ -111,10 +110,10 @@ const SignupForm = () => {
       <Box sx={decorativeShapeStyles.circle} />
       <Box sx={decorativeShapeStyles.square} />
 
-      <Container maxWidth="xl">
+      <Container maxWidth="xl" sx={{ width: '100%', px: { xs: 1, sm: 2 } }}>
         <Grid container {...authGridStyles.container}>
           {/* Left Side - Marketing Content */}
-          <Grid item xs={12} md={6} sx={authGridStyles.leftColumn}>
+          <Grid item xs={12} md={6} sx={{ ...authGridStyles.leftColumn, order: { xs: 2, md: 1 } }}>
             <Typography variant="h2" sx={marketingTypographyStyles.mainHeading}>
               The best platform{' '}
               <Box component="span" sx={marketingTypographyStyles.brandText}>
@@ -170,7 +169,7 @@ const SignupForm = () => {
           </Grid>
 
           {/* Right Side - Signup Form */}
-          <Grid item xs={12} md={6} sx={authGridStyles.rightColumn}>
+          <Grid item xs={12} md={6} sx={{ ...authGridStyles.rightColumn, order: { xs: 1, md: 2 } }}>
             <Card sx={authCardStyles}>
               <CardContent sx={authCardContentStyles}>
                 <Typography {...authTypographyStyles.pageTitle}>
@@ -259,19 +258,6 @@ const SignupForm = () => {
                       ),
                     }}
                   />
-
-                  <Box sx={formUtilityStyles.checkboxContainer}>
-                    <FormControlLabel
-                      control={
-                        <Checkbox
-                          name="agreeToNewsletter"
-                          checked={formData.agreeToNewsletter}
-                          onChange={handleChange}
-                        />
-                      }
-                      label={<Typography {...authTypographyStyles.checkboxLabel}>Subscribe to our newsletter</Typography>}
-                    />
-                  </Box>
 
                   <Button
                     type="submit"

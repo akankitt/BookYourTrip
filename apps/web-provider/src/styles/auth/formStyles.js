@@ -1,23 +1,29 @@
 // Form styles for auth pages
 export const formFieldStyles = {
   textField: {
-    mb: 3,
+    mb: { xs: 2, md: 3 },
+    '& .MuiOutlinedInput-root': {
+      fontSize: { xs: '0.9rem', md: '1rem' },
+    },
+    '& .MuiInputLabel-root': {
+      fontSize: { xs: '0.9rem', md: '1rem' },
+    },
   },
   nameFields: {
     container: {
       spacing: 2,
-      mb: 3,
+      mb: { xs: 2, md: 3 },
     },
   },
 };
 
 export const formButtonStyles = {
   primary: {
-    mb: 4,
-    py: 1.5,
+    mb: { xs: 3, md: 4 },
+    py: { xs: 1.2, md: 1.5 },
     background: 'linear-gradient(45deg, #667eea 30%, #764ba2 90%)',
     fontWeight: 600,
-    fontSize: '1.1rem',
+    fontSize: { xs: '1rem', md: '1.1rem' },
     textTransform: 'none',
     '&:hover': {
       background: 'linear-gradient(45deg, #5a6fd8 30%, #6a4190 90%)',

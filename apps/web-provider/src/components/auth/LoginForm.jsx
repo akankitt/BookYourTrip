@@ -103,10 +103,10 @@ const LoginForm = () => {
       <Box sx={decorativeShapeStyles.circle} />
       <Box sx={decorativeShapeStyles.square} />
 
-      <Container maxWidth="xl">
+      <Container maxWidth="xl" sx={{ width: '100%', px: { xs: 1, sm: 2 } }}>
         <Grid container {...authGridStyles.container}>
           {/* Left Side - Marketing Content */}
-          <Grid item xs={12} md={6} sx={authGridStyles.leftColumn}>
+          <Grid item xs={12} md={6} sx={{ ...authGridStyles.leftColumn, order: { xs: 2, md: 1 } }}>
             <Typography variant="h2" sx={marketingTypographyStyles.mainHeading}>
               Welcome Back to{' '}
               <Box component="span" sx={marketingTypographyStyles.brandText}>
@@ -159,7 +159,7 @@ const LoginForm = () => {
           </Grid>
 
           {/* Right Side - Login Form */}
-          <Grid item xs={12} md={6} sx={authGridStyles.rightColumn}>
+          <Grid item xs={12} md={6} sx={{ ...authGridStyles.rightColumn, order: { xs: 1, md: 2 } }}>
             <Card sx={authCardStyles}>
               <CardContent sx={authCardContentStyles}>
                 <Typography {...authTypographyStyles.pageTitle}>
