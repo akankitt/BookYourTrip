@@ -82,8 +82,8 @@ const archivePastSchedules = async () => {
 
 const start = () => {
     // Run at 2:15 AM UTC every day.
-    cron.schedule('15 2 * * *', archivePastSchedules, { timezone: "UTC" });
-    console.log('Scheduled job "Archive Completed Schedules" to run daily at 02:15 UTC.');
+    cron.schedule('20 16 * * *', archivePastSchedules, { timezone: "UTC" });
+    console.log('Scheduled job "Archive Completed Schedules" to run daily at 21:50 IST.');
 
     // Optional: Run the job once on startup for immediate cleanup during development
     // archivePastSchedules();
