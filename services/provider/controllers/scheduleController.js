@@ -4,6 +4,7 @@ const Train = require('../models/trainModel.js');
 // Helper to get user info from the trusted header
 const getProviderIdFromHeader = (req) => {
     const userInfo = JSON.parse(req.headers['x-user-info']);
+    console.log('[DEBUG] User info from header:', userInfo);
     return userInfo.userId;
 };
 
@@ -69,6 +70,42 @@ const getSchedulesForTrain = async (req, res) => {
     } catch (error) { res.status(500).json({ error: 'Internal server error.' }); }
 };
 
+const getAllProviderSchedules = async (req, res) => {
+    try {
+        const providerId = getProviderIdFromHeader(req);
+        console.log('[DEBUG] Getting schedules for provider:', providerId);
+        
+        // Get all trains owned by this provider
+        const trains = await Train.find({ providerId: providerId }).lean();
+        console.log('[DEBUG] Found trains:', trains.length);
+        const trainIds = trains.map(train => train._id);
+        
+        if (trainIds.length === 0) {
+            console.log('[DEBUG] No trains found for provider');
+            return res.status(200).json([]);
+        }
+        
+        // Get all schedules for these trains (temporarily remove status filter)
+        const schedules = await Schedule.find({ 
+            trainId: { $in: trainIds }
+            // status: 'active'  // Temporarily commented out to debug
+        }).sort({ date: 'asc' }).lean();
+        
+        console.log('[DEBUG] Found schedules:', schedules.length);
+        console.log('[DEBUG] Schedule details:', schedules.map(s => ({ 
+            id: s._id, 
+            trainId: s.trainId, 
+            date: s.date, 
+            status: s.status 
+        })));
+        
+        res.status(200).json(schedules);
+    } catch (error) { 
+        console.error('[ERROR] getAllProviderSchedules:', error);
+        res.status(500).json({ error: 'Internal server error.' }); 
+    }
+};
+
 const updateSchedule = async (req, res) => {
     try {
         const providerId = getProviderIdFromHeader(req);
@@ -116,4 +153,4 @@ const deleteSchedule = async (req, res) => {
     } catch (error) { res.status(500).json({ error: 'Internal server error.' }); }
 };
 
-module.exports = { createSchedule, getSchedulesForTrain, updateSchedule, deleteSchedule };
+module.exports = { createSchedule, getSchedulesForTrain, getAllProviderSchedules, updateSchedule, deleteSchedule };
