@@ -114,7 +114,7 @@ const SchedulesPage = () => {
         await fetchSchedulesForTrain(selectedTrain._id);
       }
     } catch (err) {
-      toast.error('Failed to save schedule');
+      toast.error('Failed to save schedule' + (err.response?.data?.error ? `: ${err.response.data.error}` : ''));
     } finally {
       setIsLoading(false);
     }

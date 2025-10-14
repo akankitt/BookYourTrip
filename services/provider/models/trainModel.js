@@ -30,6 +30,24 @@ const trainSchema = new Schema({
 
 // Pre-save hook (This is fine, no changes needed here)
 trainSchema.pre('save', async function(next) {
+
+  // --- NEW SANITIZATION LOGIC ---
+  // This logic runs before every save to ensure data integrity.
+  if (this.stops && this.stops.length > 0) {
+    // Force the first stop's arrival time to be null.
+    this.stops[0].arrivalTime = null;
+    
+    // Force the last stop's departure time to be null.
+    this.stops[this.stops.length - 1].departureTime = null;
+
+    // Additionally, clean up any empty strings to be null for consistency
+     this.stops.forEach(stop => {
+        if (stop.arrivalTime === "") stop.arrivalTime = null;
+        if (stop.departureTime === "") stop.departureTime = null;
+    });
+  }
+
+  // --- END OF SANITIZATION LOGIC ---
   if (!this.isModified('stops')) return next();
   // ... rest of the hook
   const uniqueCodes = [...new Set(this.stops.map(stop => stop.code))];

@@ -101,7 +101,7 @@ const TrainsPage = () => {
       await fetchTrains();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to save train.');
-      toast.error('Failed to save train');
+      toast.error('Failed to save train' + (err.response?.data?.error ? `: ${err.response.data.error}` : ''));
     } finally {
       setIsLoading(false);
     }
@@ -142,7 +142,7 @@ const TrainsPage = () => {
         handleViewSchedules(viewingSchedulesFor);
       }
     } catch (err) {
-      toast.error('Failed to save schedule');
+      toast.error('Failed to save schedule' + (err.response?.data?.error ? `: ${err.response.data.error}` : ''));
     } finally {
       setIsLoading(false);
     }
