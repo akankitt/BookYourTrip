@@ -151,6 +151,28 @@ export const createSchedule = async (scheduleData) => {
     return data;
 };
 
+export const getAllProviderSchedules = async () => {
+    console.log('🔍 [API CLIENT] Calling getAllProviderSchedules...');
+    try {
+        const { data } = await apiClient.get('/api/provider/schedules');
+        console.log('✅ [API CLIENT] getAllProviderSchedules success:', { 
+            dataType: typeof data, 
+            isArray: Array.isArray(data), 
+            length: data?.length,
+            data 
+        });
+        return data;
+    } catch (error) {
+        console.error('❌ [API CLIENT] getAllProviderSchedules error:', {
+            status: error.response?.status,
+            statusText: error.response?.statusText,
+            data: error.response?.data,
+            message: error.message
+        });
+        throw error;
+    }
+};
+
 export const getSchedulesForTrain = async (trainId) => {
     const { data } = await apiClient.get(`/api/provider/schedules/train/${trainId}`);
     return data;
@@ -174,11 +196,5 @@ export const calculatePrice = async (scheduleId, fromIndex, toIndex, coachId) =>
         toIndex,
         coachId
     });
-    return data;
-};
-
-// --- Revenue Service ---
-export const getProviderRevenue = async () => {
-    const { data } = await apiClient.get('/api/booking/provider/revenue');
     return data;
 };

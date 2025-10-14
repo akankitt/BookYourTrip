@@ -18,7 +18,9 @@ import {
   Fab,
   Backdrop,
   CircularProgress,
-  TextField
+  TextField,
+  Divider,
+  Stack
 } from '@mui/material';
 import { 
   Add, 
@@ -26,7 +28,8 @@ import {
   Schedule as ScheduleIcon, 
   Edit, 
   Delete, 
-  Visibility 
+  Visibility,
+  Close
 } from '@mui/icons-material';
 import { 
   getProviderTrains, 
@@ -39,6 +42,7 @@ import {
 import PageHeader from '../components/common/PageHeader';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import LoadingSpinner from '../components/common/LoadingSpinner';
+import Time24HourInput from '../components/common/Time24HourInput';
 import toast from 'react-hot-toast';
 
 const TrainsPage = () => {
@@ -418,13 +422,35 @@ const TrainsPage = () => {
       <Dialog 
         open={isTrainModalOpen} 
         onClose={() => setIsTrainModalOpen(false)}
-        maxWidth="md"
+        maxWidth="lg"
         fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 2
+          }
+        }}
       >
-        <DialogTitle>
-          {editingTrain ? 'Edit Train' : 'Add New Train'}
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          color: 'white',
+          fontWeight: 700,
+          fontSize: '1.5rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}>
+          <Box display="flex" alignItems="center">
+            <TrainIcon sx={{ mr: 1.5 }} />
+            {editingTrain ? 'Edit Train' : 'Add New Train'}
+          </Box>
+          <IconButton 
+            onClick={() => setIsTrainModalOpen(false)}
+            sx={{ color: 'white' }}
+          >
+            <Close />
+          </IconButton>
         </DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ p: 3 }}>
           <TrainFormComponent 
             editingTrain={editingTrain}
             onSave={handleSaveTrain}
@@ -437,13 +463,35 @@ const TrainsPage = () => {
       <Dialog 
         open={isScheduleModalOpen} 
         onClose={() => setIsScheduleModalOpen(false)}
-        maxWidth="lg"
+        maxWidth="md"
         fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 2
+          }
+        }}
       >
-        <DialogTitle>
-          {editingSchedule ? 'Edit Schedule' : 'Add New Schedule'}
+        <DialogTitle sx={{ 
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          color: 'white',
+          fontWeight: 700,
+          fontSize: '1.5rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}>
+          <Box display="flex" alignItems="center">
+            <ScheduleIcon sx={{ mr: 1.5 }} />
+            {editingSchedule ? 'Edit Schedule' : 'Add New Schedule'}
+          </Box>
+          <IconButton 
+            onClick={() => setIsScheduleModalOpen(false)}
+            sx={{ color: 'white' }}
+          >
+            <Close />
+          </IconButton>
         </DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ p: 3 }}>
           <ScheduleFormComponent
             train={trainForScheduling}
             editingSchedule={editingSchedule}
@@ -491,6 +539,7 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
 
   const handleStopChange = (index, e) => {
     const { name, value } = e.target;
+    
     const newStops = [...formData.stops];
     newStops[index] = { ...newStops[index], [name]: value };
     setFormData(prev => ({ ...prev, stops: newStops }));
@@ -523,181 +572,195 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
   };
 
   return (
-    <Box component="form" onSubmit={handleSubmit} sx={{ pt: 2 }}>
-      <Grid container spacing={3}>
-        {/* Basic Info */}
-        <Grid item xs={12} sm={6}>
+    <Box component="form" onSubmit={handleSubmit} sx={{ mt: 2 }}>
+      <Typography variant="h6" sx={{ mb: 2, fontWeight: 600, color: 'text.primary' }}>
+        Basic Information
+      </Typography>
+      <Grid container spacing={2}>
+        <Grid item xs={12} md={6}>
           <TextField
             fullWidth
-            name="name"
             label="Train Name"
+            name="name"
             value={formData.name}
             onChange={handleChange}
-            placeholder="e.g., Rajdhani Express"
             required
           />
         </Grid>
-        <Grid item xs={12} sm={6}>
+        <Grid item xs={12} md={6}>
           <TextField
             fullWidth
-            name="number"
             label="Train Number"
+            name="number"
             value={formData.number}
             onChange={handleChange}
-            placeholder="e.g., 12301"
             required
           />
         </Grid>
-        <Grid item xs={12} sm={6}>
+        <Grid item xs={12} md={6}>
           <TextField
             fullWidth
-            name="startStationCode"
             label="Start Station Code"
+            name="startStationCode"
             value={formData.startStationCode}
             onChange={handleChange}
-            placeholder="e.g., NDLS"
             required
           />
         </Grid>
-        <Grid item xs={12} sm={6}>
+        <Grid item xs={12} md={6}>
           <TextField
             fullWidth
-            name="endStationCode"
             label="End Station Code"
+            name="endStationCode"
             value={formData.endStationCode}
             onChange={handleChange}
-            placeholder="e.g., HWH"
             required
           />
         </Grid>
-
-        {/* Stops Section */}
-        <Grid item xs={12}>
-          <Paper sx={{ p: 2, mt: 2 }}>
-            <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-              <Typography variant="h6">Stops</Typography>
-              <Button variant="outlined" startIcon={<Add />} onClick={addStop}>
-                Add Stop
-              </Button>
-            </Box>
-            {formData.stops.map((stop, index) => (
-              <Grid container spacing={2} key={index} sx={{ mb: 2 }}>
-                <Grid item xs={12} sm={3}>
-                  <TextField
-                    fullWidth
-                    name="code"
-                    label="Station Code"
-                    value={stop.code}
-                    onChange={(e) => handleStopChange(index, e)}
-                    size="small"
-                  />
-                </Grid>
-                <Grid item xs={12} sm={3}>
-                  <TextField
-                    fullWidth
-                    name="arrivalTime"
-                    label="Arrival Time (HH:MM)"
-                    value={stop.arrivalTime}
-                    onChange={(e) => handleStopChange(index, e)}
-                    size="small"
-                  />
-                </Grid>
-                <Grid item xs={12} sm={3}>
-                  <TextField
-                    fullWidth
-                    name="departureTime"
-                    label="Departure Time (HH:MM)"
-                    value={stop.departureTime}
-                    onChange={(e) => handleStopChange(index, e)}
-                    size="small"
-                  />
-                </Grid>
-                <Grid item xs={12} sm={3}>
-                  <TextField
-                    fullWidth
-                    name="dayOffset"
-                    label="Day Offset"
-                    type="number"
-                    value={stop.dayOffset}
-                    onChange={(e) => handleStopChange(index, e)}
-                    size="small"
-                  />
-                </Grid>
-              </Grid>
-            ))}
-          </Paper>
-        </Grid>
-
-        {/* Coaches Section */}
-        <Grid item xs={12}>
-          <Paper sx={{ p: 2, mt: 2 }}>
-            <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-              <Typography variant="h6">Coaches</Typography>
-              <Button variant="outlined" startIcon={<Add />} onClick={addCoach}>
-                Add Coach
-              </Button>
-            </Box>
-            {formData.coaches.map((coach, index) => (
-              <Grid container spacing={2} key={index} sx={{ mb: 2 }}>
-                <Grid item xs={12} sm={4}>
-                  <TextField
-                    fullWidth
-                    name="coachId"
-                    label="Coach ID"
-                    value={coach.coachId}
-                    onChange={(e) => handleCoachChange(index, e)}
-                    placeholder="e.g., S1"
-                    size="small"
-                  />
-                </Grid>
-                <Grid item xs={12} sm={4}>
-                  <TextField
-                    fullWidth
-                    name="type"
-                    label="Type"
-                    value={coach.type}
-                    onChange={(e) => handleCoachChange(index, e)}
-                    placeholder="e.g., Sleeper"
-                    size="small"
-                  />
-                </Grid>
-                <Grid item xs={12} sm={4}>
-                  <TextField
-                    fullWidth
-                    name="totalSeats"
-                    label="Total Seats"
-                    type="number"
-                    value={coach.totalSeats}
-                    onChange={(e) => handleCoachChange(index, e)}
-                    size="small"
-                  />
-                </Grid>
-              </Grid>
-            ))}
-          </Paper>
-        </Grid>
-
-        {/* Form Actions */}
-        <Grid item xs={12}>
-          <Box display="flex" justifyContent="flex-end" gap={2} mt={3}>
-            <Button variant="outlined" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button 
-              type="submit" 
-              variant="contained"
-              sx={{
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                '&:hover': {
-                  background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
-                }
-              }}
-            >
-              Save Train
-            </Button>
-          </Box>
-        </Grid>
       </Grid>
+
+      <Divider sx={{ my: 3 }} />
+
+      <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+        <Typography variant="h6" sx={{ fontWeight: 600, color: 'text.primary' }}>
+          Stops
+        </Typography>
+        <Button 
+          variant="outlined" 
+          onClick={addStop}
+          startIcon={<Add />}
+          size="small"
+        >
+          Add Stop
+        </Button>
+      </Box>
+      
+      <Stack spacing={2} mb={3}>
+        {formData.stops.map((stop, index) => (
+          <Card key={index} sx={{ p: 2, bgcolor: 'grey.50' }}>
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={3}>
+                <TextField
+                  fullWidth
+                  label="Station Code"
+                  name="code"
+                  value={stop.code}
+                  onChange={(e) => handleStopChange(index, e)}
+                  required
+                  size="small"
+                />
+              </Grid>
+              <Grid item xs={12} md={3}>
+                <Time24HourInput
+                  label="Arrival Time"
+                  name="arrivalTime"
+                  value={stop.arrivalTime}
+                  onChange={(e) => handleStopChange(index, e)}
+                  size="small"
+                />
+              </Grid>
+              <Grid item xs={12} md={3}>
+                <Time24HourInput
+                  label="Departure Time"
+                  name="departureTime"
+                  value={stop.departureTime}
+                  onChange={(e) => handleStopChange(index, e)}
+                  size="small"
+                />
+              </Grid>
+              <Grid item xs={12} md={3}>
+                <TextField
+                  fullWidth
+                  label="Day Offset"
+                  name="dayOffset"
+                  type="number"
+                  value={stop.dayOffset || 0}
+                  onChange={(e) => handleStopChange(index, e)}
+                  inputProps={{ min: 0, max: 7 }}
+                  size="small"
+                  helperText="Days after departure"
+                />
+              </Grid>
+            </Grid>
+          </Card>
+        ))}
+      </Stack>
+
+      <Divider sx={{ my: 3 }} />
+
+      <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+        <Typography variant="h6" sx={{ fontWeight: 600, color: 'text.primary' }}>
+          Coaches
+        </Typography>
+        <Button 
+          variant="outlined" 
+          onClick={addCoach}
+          startIcon={<Add />}
+          size="small"
+        >
+          Add Coach
+        </Button>
+      </Box>
+      
+      <Stack spacing={2} mb={3}>
+        {formData.coaches.map((coach, index) => (
+          <Card key={index} sx={{ p: 2, bgcolor: 'grey.50' }}>
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="Coach ID"
+                  name="coachId"
+                  value={coach.coachId}
+                  onChange={(e) => handleCoachChange(index, e)}
+                  required
+                  size="small"
+                />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="Coach Type"
+                  name="type"
+                  value={coach.type}
+                  onChange={(e) => handleCoachChange(index, e)}
+                  required
+                  size="small"
+                />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="Total Seats"
+                  name="totalSeats"
+                  type="number"
+                  value={coach.totalSeats}
+                  onChange={(e) => handleCoachChange(index, e)}
+                  required
+                  size="small"
+                />
+              </Grid>
+            </Grid>
+          </Card>
+        ))}
+      </Stack>
+
+      <Box display="flex" justifyContent="flex-end" gap={2} sx={{ mt: 4 }}>
+        <Button variant="outlined" onClick={onClose} size="large">
+          Cancel
+        </Button>
+        <Button 
+          type="submit" 
+          variant="contained"
+          size="large"
+          sx={{
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            px: 4
+          }}
+        >
+          {editingTrain ? 'Update Train' : 'Create Train'}
+        </Button>
+      </Box>
     </Box>
   );
 };

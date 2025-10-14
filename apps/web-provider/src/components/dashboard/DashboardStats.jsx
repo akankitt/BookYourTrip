@@ -1,35 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Grid, Card, CardContent, Typography, Box, Avatar } from '@mui/material';
-import { Train, Schedule, AttachMoney, CalendarToday } from '@mui/icons-material';
-import { getProviderRevenue } from '../../services/apiClient';
+import { Train, Schedule, CalendarToday } from '@mui/icons-material';
 
 const DashboardStats = ({ trains = [], schedules = [] }) => {
-  const [revenueData, setRevenueData] = useState(null);
-
-  useEffect(() => {
-    const fetchRevenue = async () => {
-      try {
-        const response = await getProviderRevenue();
-        if (response.success) {
-          setRevenueData(response.revenue);
-        }
-      } catch (err) {
-        console.error('Failed to fetch revenue:', err);
-        setRevenueData({ totalRevenue: 0, totalBookings: 0, confirmedBookings: 0 });
-      }
-    };
-    
-    fetchRevenue();
-  }, []);
-
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(amount);
-  };
+  // Debug logging to help verify data
+  console.log('DashboardStats received:', { 
+    trainsCount: trains.length, 
+    schedulesCount: schedules.length,
+    schedules: schedules.map(s => ({ id: s._id, date: s.date, status: s.status }))
+  });
 
   const stats = [
     {
@@ -57,20 +36,13 @@ const DashboardStats = ({ trains = [], schedules = [] }) => {
       icon: <CalendarToday />,
       color: 'info',
       subtitle: 'schedules this month'
-    },
-    {
-      title: 'Total Revenue',
-      value: revenueData ? formatCurrency(revenueData.totalRevenue) : '₹0',
-      icon: <AttachMoney />,
-      color: 'warning',
-      subtitle: revenueData ? `${revenueData.totalBookings} bookings` : 'No bookings yet'
     }
   ];
 
   return (
     <Grid container spacing={3}>
       {stats.map((stat, index) => (
-        <Grid item xs={12} sm={6} md={3} key={index}>
+        <Grid item xs={12} sm={6} md={4} key={index}>
           <Card 
             sx={{ 
               height: '100%',

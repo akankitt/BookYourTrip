@@ -19,6 +19,7 @@ import {
   Schedule as ScheduleIcon,
 } from '@mui/icons-material';
 import { formatDate } from '../../utils/dateHelpers';
+import { formatTime24Hour } from '../../utils/timeUtils';
 
 const ScheduleListMUI = ({ schedules, onEdit, onDelete, loading = false }) => {
   if (!schedules || schedules.length === 0) {
@@ -78,10 +79,7 @@ const ScheduleListMUI = ({ schedules, onEdit, onDelete, loading = false }) => {
                 <TableCell>
                   <Typography variant="body2">
                     {schedule.departureTime ? 
-                      new Date(schedule.departureTime).toLocaleTimeString('en-US', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      }) : 
+                      formatTime24Hour(schedule.departureTime) : 
                       'Not set'
                     }
                   </Typography>

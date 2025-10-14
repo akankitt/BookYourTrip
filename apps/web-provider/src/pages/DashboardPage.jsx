@@ -40,6 +40,7 @@ import {
   updateTrain, 
   deleteTrain, 
   createSchedule, 
+  getAllProviderSchedules,
   getSchedulesForTrain, 
   updateSchedule, 
   deleteSchedule 
@@ -50,12 +51,14 @@ import QuickActions from '../components/dashboard/QuickActions';
 import RecentActivity from '../components/dashboard/RecentActivity';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import Time24HourInput from '../components/common/Time24HourInput';
 import toast from 'react-hot-toast';
 
 const DashboardPage = () => {
   const { user } = useAuth();
   const [trains, setTrains] = useState([]);
-  const [schedules, setSchedules] = useState([]);
+  const [schedules, setSchedules] = useState([]); // All provider schedules for dashboard stats
+  const [viewingSchedules, setViewingSchedules] = useState([]); // Schedules for specific train when viewing
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   
@@ -73,12 +76,29 @@ const DashboardPage = () => {
     setError(null);
     try {
       const data = await getProviderTrains();
+      console.log('[DEBUG] Fetched trains:', data.length);
       setTrains(data);
+      
+      // Fetch schedules after trains are loaded
+      await fetchAllSchedules();
     } catch (err) {
       setError('Failed to fetch trains.');
       toast.error('Failed to load trains');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchAllSchedules = async () => {
+    try {
+      console.log('[DEBUG] Fetching all provider schedules...');
+      const data = await getAllProviderSchedules();
+      console.log('[DEBUG] Received schedules from API:', data);
+      setSchedules(data);
+    } catch (err) {
+      console.error('[ERROR] Failed to fetch schedules:', err);
+      console.error('[ERROR] Error details:', err.response?.data);
+      // Don't show error toast for schedules as it's not critical for dashboard stats
     }
   };
 
@@ -134,7 +154,7 @@ const DashboardPage = () => {
   const handleViewSchedules = async (train) => {
     if (viewingSchedulesFor?._id === train._id) {
       setViewingSchedulesFor(null);
-      setSchedules([]);
+      setViewingSchedules([]);
       return;
     }
     setViewingSchedulesFor(train);
@@ -142,7 +162,7 @@ const DashboardPage = () => {
     setError(null);
     try {
       const data = await getSchedulesForTrain(train._id);
-      setSchedules(data);
+      setViewingSchedules(data);
     } catch (err) {
       setError('Failed to fetch schedules.');
       toast.error('Failed to load schedules');
@@ -165,8 +185,12 @@ const DashboardPage = () => {
       }
       setIsScheduleModalOpen(false);
       setEditingSchedule(null);
+      
+      // Refresh both dashboard schedules and specific train schedules if viewing
+      await fetchAllSchedules();
       if (viewingSchedulesFor) {
-        handleViewSchedules(viewingSchedulesFor);
+        const data = await getSchedulesForTrain(viewingSchedulesFor._id);
+        setViewingSchedules(data);
       }
     } catch (err) {
       console.error('Schedule creation error:', err); // Debug log
@@ -192,8 +216,12 @@ const DashboardPage = () => {
     try {
       await deleteSchedule(deleteDialog.id);
       toast.success('Schedule deleted successfully!');
+      
+      // Refresh both dashboard schedules and specific train schedules if viewing
+      await fetchAllSchedules();
       if (viewingSchedulesFor) {
-        handleViewSchedules(viewingSchedulesFor);
+        const data = await getSchedulesForTrain(viewingSchedulesFor._id);
+        setViewingSchedules(data);
       }
       setDeleteDialog({ open: false, type: '', id: null, name: '' });
     } catch (err) {
@@ -436,6 +464,7 @@ const DashboardPage = () => {
 
     const handleStopChange = (index, e) => {
       const { name, value } = e.target;
+      
       const newStops = [...formData.stops];
       newStops[index] = { ...newStops[index], [name]: value };
       setFormData(prev => ({ ...prev, stops: newStops }));
@@ -535,7 +564,7 @@ const DashboardPage = () => {
           {formData.stops.map((stop, index) => (
             <Card key={index} sx={{ p: 2, bgcolor: 'grey.50' }}>
               <Grid container spacing={2}>
-                <Grid item xs={12} md={4}>
+                <Grid item xs={12} md={3}>
                   <TextField
                     fullWidth
                     label="Station Code"
@@ -546,28 +575,35 @@ const DashboardPage = () => {
                     size="small"
                   />
                 </Grid>
-                <Grid item xs={12} md={4}>
-                  <TextField
-                    fullWidth
+                <Grid item xs={12} md={3}>
+                  <Time24HourInput
                     label="Arrival Time"
                     name="arrivalTime"
-                    type="time"
                     value={stop.arrivalTime}
                     onChange={(e) => handleStopChange(index, e)}
-                    InputLabelProps={{ shrink: true }}
                     size="small"
                   />
                 </Grid>
-                <Grid item xs={12} md={4}>
-                  <TextField
-                    fullWidth
+                <Grid item xs={12} md={3}>
+                  <Time24HourInput
                     label="Departure Time"
                     name="departureTime"
-                    type="time"
                     value={stop.departureTime}
                     onChange={(e) => handleStopChange(index, e)}
-                    InputLabelProps={{ shrink: true }}
                     size="small"
+                  />
+                </Grid>
+                <Grid item xs={12} md={3}>
+                  <TextField
+                    fullWidth
+                    label="Day Offset"
+                    name="dayOffset"
+                    type="number"
+                    value={stop.dayOffset || 0}
+                    onChange={(e) => handleStopChange(index, e)}
+                    inputProps={{ min: 0, max: 7 }}
+                    size="small"
+                    helperText="Days after departure"
                   />
                 </Grid>
               </Grid>
@@ -1007,7 +1043,7 @@ const DashboardPage = () => {
                   </Box>
                 </Box>
 
-                {schedules.length === 0 ? (
+                {viewingSchedules.length === 0 ? (
                   <Box textAlign="center" py={5}>
                     <Box 
                       sx={{ 
@@ -1037,7 +1073,7 @@ const DashboardPage = () => {
                   </Box>
                 ) : (
                   <Box>
-                    {schedules.map(schedule => (
+                    {viewingSchedules.map(schedule => (
                       <ScheduleCard key={schedule._id} schedule={schedule} />
                     ))}
                   </Box>
