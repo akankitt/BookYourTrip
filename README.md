@@ -7,9 +7,3 @@ THINGS TO DO:
 5) Potentially split the database into 2
 6) Alert price fallback
 7) Improve agent prompts
-
-
-Functional reqs left:
-
-1) The system must handle the onboarding of new service providers and the deletion/discontinuation of existing service providers.
-2) Editing passenger details and service provider details on the platform.
