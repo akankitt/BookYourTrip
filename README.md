@@ -60,6 +60,14 @@ The project is a monorepo containing separate applications and services.
 ---
 ## LLM Prompts
 1) https://gemini.google.com/share/503b6a010998
+2) https://www.perplexity.ai/search/from-where-can-i-get-a-use-cas-chjAQ1vORJGpas6SUzmHmQ#2
+3) https://www.perplexity.ai/search/give-me-mermaid-js-code-for-a-JO1cBP.9QAyR.DgjRsDYCw#0
+4) https://www.perplexity.ai/search/other-non-functional-requireme-zHx.jzdjQC.FKNST_c4phA#0
+5) https://www.perplexity.ai/search/i-have-a-train-booking-website-fMnlpx54Stu1MMPnfXUp3g#0
+6) https://www.perplexity.ai/search/in-my-train-booking-website-in-JdlpQuj5T6aJJliVCemVww#0
+7) https://g.co/gemini/share/f7da0df40a9e
+8) https://g.co/gemini/share/ddd72da5411c
+9) https://chatgpt.com/share/68efa9d5-032c-8004-b542-cf36b761add0
 
 ## Getting Started
 

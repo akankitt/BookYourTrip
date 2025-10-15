@@ -1,435 +1,158 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Container,
-  Grid,
-  Box, 
-  Typography, 
-  Card, 
-  CardContent, 
-  TextField, 
-  Button, 
-  Avatar, 
-  Divider,
-  Paper,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
-  Switch,
-  FormControlLabel,
-  Alert,
-  Chip,
-  IconButton
+  Container, Grid, Box, Typography, Paper, TextField, Button, Avatar, 
+  Divider, List, ListItem, ListItemIcon, ListItemText, Chip, 
+  Dialog, DialogTitle, DialogContent, DialogActions
 } from '@mui/material';
 import { 
-  Person, 
-  Email, 
-  Business, 
-  Phone, 
-  Edit, 
-  Save, 
-  Cancel,
-  AccountCircle,
-  Security,
-  Notifications,
-  Settings,
-  Verified,
-  CameraAlt
+  Person, Email, Business, Phone, Security, Verified 
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import PageHeader from '../components/common/PageHeader';
 import toast from 'react-hot-toast';
 
-const ProfilePage = () => {
-  const { user } = useAuth();
-  const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState({
-    name: user?.name || '',
-    email: user?.email || '',
-    company: user?.company || '',
-    phone: user?.phone || '',
-    bio: user?.bio || ''
-  });
-  const [notifications, setNotifications] = useState({
-    emailNotifications: user?.preferences?.emailNotifications ?? false,
-    smsNotifications: user?.preferences?.smsNotifications ?? false,
-    systemAlerts: user?.preferences?.systemAlerts ?? false
-  });
+// Import the necessary API functions
+import { 
+  changeProviderEmail, 
+  changeProviderPassword,
+  getMe 
+} from '../services/apiClient';
 
-  // Sync form data and notifications when user data changes
-  useEffect(() => {
-    if (user) {
-      setFormData({
-        name: user.name || '',
-        email: user.email || '',
-        company: user.company || '',
-        phone: user.phone || '',
-        bio: user.bio || ''
-      });
-      setNotifications({
-        emailNotifications: user.preferences?.emailNotifications ?? false,
-        smsNotifications: user.preferences?.smsNotifications ?? false,
-        systemAlerts: user.preferences?.systemAlerts ?? false
-      });
-    }
-  }, [user]);
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
+// A reusable dialog component for the email and password forms
+const SecurityDialog = ({ open, onClose, type, onSubmit }) => {
+    const [currentPassword, setCurrentPassword] = useState('');
+    const [newValue, setNewValue] = useState('');
+    const [confirmValue, setConfirmValue] = useState('');
 
-  const handleNotificationChange = async (setting) => {
-    const newNotifications = {
-      ...notifications,
-      [setting]: !notifications[setting]
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        if (type === 'password' && newValue !== confirmValue) {
+            toast.error("New passwords do not match.");
+            return;
+        }
+        onSubmit({ currentPassword, newValue });
     };
-    setNotifications(newNotifications);
     
+    // Clear state when the dialog is closed to avoid stale data
+    const handleClose = () => {
+        setCurrentPassword('');
+        setNewValue('');
+        setConfirmValue('');
+        onClose();
+    };
+
+    return (
+        <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
+            <DialogTitle>Change Your {type === 'email' ? 'Email' : 'Password'}</DialogTitle>
+            <Box component="form" id={`security-form-${type}`} onSubmit={handleSubmit}>
+                <DialogContent>
+                    {type === 'email' && (
+                        <TextField autoFocus margin="dense" label="New Email Address" type="email" fullWidth variant="outlined" value={newValue} onChange={(e) => setNewValue(e.target.value)} required />
+                    )}
+                    {type === 'password' && (
+                        <>
+                           <TextField autoFocus margin="dense" label="New Password" type="password" fullWidth variant="outlined" value={newValue} onChange={(e) => setNewValue(e.target.value)} required />
+                           <TextField margin="dense" label="Confirm New Password" type="password" fullWidth variant="outlined" value={confirmValue} onChange={(e) => setConfirmValue(e.target.value)} required />
+                        </>
+                    )}
+                    <TextField margin="dense" label="Current Password (to confirm)" type="password" fullWidth variant="outlined" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required sx={{ mt: 2 }} />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={handleClose}>Cancel</Button>
+                    <Button type="submit" variant="contained">Update</Button>
+                </DialogActions>
+            </Box>
+        </Dialog>
+    );
+};
+
+
+const ProfilePage = () => {
+  const { user, updateUser } = useAuth(); // Get updateUser from context
+  const [dialogOpen, setDialogOpen] = useState(null); // 'email' or 'password'
+
+  const handleChangeEmail = async ({ currentPassword, newValue }) => {
+    const toastId = toast.loading('Updating email...');
     try {
-      // TODO: Implement notification preferences update API call
-      toast.success('Notification preferences updated');
+        await changeProviderEmail({ newEmail: newValue, currentPassword });
+        // On success, re-fetch user data to update the context
+        const freshUser = await getMe();
+        updateUser(freshUser);
+        toast.success('Email updated successfully!', { id: toastId });
+        setDialogOpen(null); // Close dialog
     } catch (error) {
-      toast.error('Failed to update notification preferences');
-      // Revert the change on error
-      setNotifications(notifications);
+        toast.error(error.response?.data?.error || 'Failed to update email', { id: toastId });
     }
   };
-
-  const handleSave = async () => {
+  
+  const handleChangePassword = async ({ currentPassword, newValue }) => {
+    const toastId = toast.loading('Updating password...');
     try {
-      // TODO: Implement profile update API call
-      toast.success('Profile updated successfully');
-      setIsEditing(false);
+        await changeProviderPassword({ newPassword: newValue, currentPassword });
+        toast.success('Password updated successfully', { id: toastId });
+        setDialogOpen(null); // Close dialog
     } catch (error) {
-      toast.error('Failed to update profile');
+        toast.error(error.response?.data?.error || 'Failed to update password', { id: toastId });
     }
-  };
-
-  const handleCancel = () => {
-    setFormData({
-      name: user?.name || '',
-      email: user?.email || '',
-      company: user?.company || '',
-      phone: user?.phone || '',
-      bio: user?.bio || ''
-    });
-    setIsEditing(false);
   };
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
+    <Container maxWidth="lg" sx={{ py: 4 }}>
       <PageHeader
         title="Profile Settings"
-        subtitle="Manage your account information and preferences"
-        actions={
-          !isEditing ? (
-            <Button 
-              variant="contained" 
-              startIcon={<Edit />}
-              onClick={() => setIsEditing(true)}
-              sx={{
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                '&:hover': {
-                  background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
-                }
-              }}
-            >
-              Edit Profile
-            </Button>
-          ) : (
-            <Box display="flex" gap={1}>
-              <Button 
-                variant="contained" 
-                startIcon={<Save />}
-                onClick={handleSave}
-                sx={{
-                  background: 'linear-gradient(135deg, #4caf50 0%, #45a049 100%)',
-                }}
-              >
-                Save Changes
-              </Button>
-              <Button 
-                variant="outlined" 
-                startIcon={<Cancel />}
-                onClick={handleCancel}
-              >
-                Cancel
-              </Button>
-            </Box>
-          )
-        }
+        subtitle="Manage your account information and security"
       />
 
-      <Grid container spacing={3}>
-        {/* Profile Information */}
+      <Grid container spacing={4}>
+        {/* Profile Information (Read-Only) */}
         <Grid item xs={12} md={8}>
-          <Paper 
-            sx={{ 
-              p: 3,
-              background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%)',
-              border: '1px solid rgba(102, 126, 234, 0.1)'
-            }}
-          >
-            {/* Profile Header */}
+          <Paper sx={{ p: 3 }}>
             <Box display="flex" alignItems="center" mb={4}>
-              <Box position="relative">
-                <Avatar 
-                  sx={{ 
-                    width: 100, 
-                    height: 100, 
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                    fontSize: '2.5rem',
-                    mr: 3
-                  }}
-                >
-                  {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-                </Avatar>
-                {isEditing && (
-                  <IconButton
-                    sx={{
-                      position: 'absolute',
-                      bottom: 0,
-                      right: 12,
-                      bgcolor: 'white',
-                      boxShadow: 2,
-                      '&:hover': { bgcolor: 'grey.100' }
-                    }}
-                    size="small"
-                  >
-                    <CameraAlt fontSize="small" />
-                  </IconButton>
-                )}
-              </Box>
+              <Avatar sx={{ width: 100, height: 100, bgcolor: 'primary.main', fontSize: '2.5rem', mr: 3 }}>
+                {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+              </Avatar>
               <Box>
-                <Box display="flex" alignItems="center" gap={1} mb={1}>
-                  <Typography variant="h4" fontWeight={600}>
-                    {user?.name || 'User Name'}
-                  </Typography>
-                  <Chip 
-                    icon={<Verified />}
-                    label="Verified" 
-                    color="success" 
-                    size="small"
-                  />
+                <Box display="flex" alignItems="center" gap={1} mb={0.5}>
+                  <Typography variant="h4" fontWeight={600}>{user?.name}</Typography>
+                  <Chip icon={<Verified />} label="Verified" color="success" size="small" />
                 </Box>
-                <Typography variant="h6" color="text.secondary" gutterBottom>
-                  {user?.role || 'Service Provider'}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Member since {user?.createdAt ? new Date(user.createdAt).getFullYear() : new Date().getFullYear()}
-                </Typography>
+                <Typography variant="body1" color="text.secondary">{user?.email}</Typography>
               </Box>
             </Box>
-
             <Divider sx={{ mb: 3 }} />
-
-            {/* Personal Information Form */}
             <Typography variant="h6" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
-              Personal Information
+              Provider Information
             </Typography>
-            
             <Grid container spacing={3}>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Full Name"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleInputChange}
-                  disabled={!isEditing}
-                  InputProps={{
-                    startAdornment: <Person sx={{ mr: 1, color: 'text.secondary' }} />
-                  }}
-                  sx={{ mb: 2 }}
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Email Address"
-                  name="email"
-                  type="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  disabled={!isEditing}
-                  InputProps={{
-                    startAdornment: <Email sx={{ mr: 1, color: 'text.secondary' }} />
-                  }}
-                  sx={{ mb: 2 }}
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>                  <TextField
-                    fullWidth
-                    label="Company Name"
-                    name="company"
-                    value={formData.company}
-                    onChange={handleInputChange}
-                    disabled={!isEditing}
-                    placeholder="Enter your company name"
-                    InputProps={{
-                      startAdornment: <Business sx={{ mr: 1, color: 'text.secondary' }} />
-                    }}
-                    sx={{ mb: 2 }}
-                  />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  fullWidth
-                  label="Phone Number"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleInputChange}
-                  disabled={!isEditing}
-                  InputProps={{
-                    startAdornment: <Phone sx={{ mr: 1, color: 'text.secondary' }} />
-                  }}
-                  sx={{ mb: 2 }}
-                />
-              </Grid>
-              <Grid item xs={12}>
-                <TextField
-                  fullWidth
-                  label="Bio"
-                  name="bio"
-                  multiline
-                  rows={3}
-                  value={formData.bio}
-                  onChange={handleInputChange}
-                  disabled={!isEditing}
-                  placeholder="Tell us about yourself and your services"
-                  sx={{ mb: 2 }}
-                />
-              </Grid>
+              <Grid item xs={12} md={6}><ListItem><ListItemIcon><Person/></ListItemIcon><ListItemText primary="Full Name" secondary={user?.name || 'Not set'} /></ListItem></Grid>
+              <Grid item xs={12} md={6}><ListItem><ListItemIcon><Phone/></ListItemIcon><ListItemText primary="Phone" secondary={user?.phone || 'Not set'} /></ListItem></Grid>
+              <Grid item xs={12}><ListItem><ListItemIcon><Email/></ListItemIcon><ListItemText primary="Email" secondary={user?.email || 'Not set'} /></ListItem></Grid>
             </Grid>
           </Paper>
         </Grid>
 
-        {/* Settings & Quick Actions */}
+        {/* Security Settings */}
         <Grid item xs={12} md={4}>
-          {/* Account Settings */}
-          <Paper sx={{ p: 3, mb: 3 }}>
-            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-              Account Settings
-            </Typography>
+          <Paper sx={{ p: 3 }}>
+            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>Security</Typography>
             <List dense>
-              <ListItem>
-                <ListItemIcon>
-                  <AccountCircle color="primary" />
-                </ListItemIcon>
-                <ListItemText 
-                  primary="Account Information" 
-                  secondary="Update your personal details"
-                />
+              <ListItem button onClick={() => setDialogOpen('email')}>
+                <ListItemIcon><Email color="primary" /></ListItemIcon>
+                <ListItemText primary="Change Email" secondary="Update your login email address" />
               </ListItem>
-              <ListItem>
-                <ListItemIcon>
-                  <Security color="primary" />
-                </ListItemIcon>
-                <ListItemText 
-                  primary="Security Settings" 
-                  secondary="Change password and security"
-                />
-              </ListItem>
-              <ListItem>
-                <ListItemIcon>
-                  <Settings color="primary" />
-                </ListItemIcon>
-                <ListItemText 
-                  primary="App Preferences" 
-                  secondary="Customize your experience"
-                />
+              <ListItem button onClick={() => setDialogOpen('password')}>
+                <ListItemIcon><Security color="primary" /></ListItemIcon>
+                <ListItemText primary="Change Password" secondary="Update your account password" />
               </ListItem>
             </List>
           </Paper>
-
-          {/* Notification Settings */}
-          <Paper sx={{ p: 3, mb: 3 }}>
-            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-              Notification Preferences
-            </Typography>
-            <Box>
-              <FormControlLabel
-                control={
-                  <Switch 
-                    checked={notifications.emailNotifications}
-                    onChange={() => handleNotificationChange('emailNotifications')}
-                    color="primary"
-                  />
-                }
-                label="Email Notifications"
-                sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}
-              />
-              <FormControlLabel
-                control={
-                  <Switch 
-                    checked={notifications.smsNotifications}
-                    onChange={() => handleNotificationChange('smsNotifications')}
-                    color="primary"
-                  />
-                }
-                label="SMS Notifications"
-                sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}
-              />
-              <FormControlLabel
-                control={
-                  <Switch 
-                    checked={notifications.systemAlerts}
-                    onChange={() => handleNotificationChange('systemAlerts')}
-                    color="primary"
-                  />
-                }
-                label="System Alerts"
-                sx={{ display: 'flex', justifyContent: 'space-between' }}
-              />
-            </Box>
-          </Paper>
-
-          {/* Account Summary */}
-          <Paper sx={{ p: 3 }}>
-            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-              Account Summary
-            </Typography>
-            <Box>
-              <Box mb={2}>
-                <Typography variant="body2" color="text.secondary" gutterBottom>
-                  Account Type
-                </Typography>
-                <Chip 
-                  label={user?.accountType || "Service Provider"} 
-                  color="primary" 
-                  variant="outlined"
-                />
-              </Box>
-              
-              <Box mb={2}>
-                <Typography variant="body2" color="text.secondary" gutterBottom>
-                  Status
-                </Typography>
-                <Chip 
-                  label={user?.status || "Active"} 
-                  color={user?.status === 'Active' || !user?.status ? "success" : "warning"}
-                />
-              </Box>
-
-              <Box>
-                <Typography variant="body2" color="text.secondary" gutterBottom>
-                  Member Since
-                </Typography>
-                <Typography variant="body1">
-                  {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', { 
-                    year: 'numeric', 
-                    month: 'long' 
-                  }) : 'Recently joined'}
-                </Typography>
-              </Box>
-            </Box>
-          </Paper>
         </Grid>
       </Grid>
+      
+      {/* Render the Dialogs for Email and Password changes */}
+      <SecurityDialog open={dialogOpen === 'email'} onClose={() => setDialogOpen(null)} type="email" onSubmit={handleChangeEmail} />
+      <SecurityDialog open={dialogOpen === 'password'} onClose={() => setDialogOpen(null)} type="password" onSubmit={handleChangePassword} />
     </Container>
   );
 };
