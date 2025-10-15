@@ -141,14 +141,14 @@ stripe login
 
 Add your API keys to the appropriate environment (`.env`) files.
 
-  * **Backend (`/services/payment/.env`):**
+  * **Backend (`/envs/payment.env`):**
     Copy your **Secret Key** here. This key should never be exposed on the client side.
 
     ```env
     STRIPE_SECRET_KEY=sk_test_...
     ```
 
-  * **Frontend (`/client/.env`):**
+  * **Frontend (`/apps/web-buyer/.env`):**
     Copy your **Publishable Key** here. This key is safe to use in your frontend code.
 
     ```env
@@ -171,7 +171,7 @@ To receive events from Stripe (like payment confirmation) on your local machine,
 
 4.  The CLI will output a **webhook signing secret** (`whsec_...`). Copy it.
 
-5.  Paste this secret into your **backend's** `.env` file:
+5.  Paste this secret into your **backend's** `/envs/payment.env` file:
 
     ```env
     STRIPE_WEBHOOK_SECRET=whsec_...
