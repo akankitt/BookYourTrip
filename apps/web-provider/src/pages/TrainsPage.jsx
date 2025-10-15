@@ -504,13 +504,26 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
     number: '',
     startStationCode: '',
     endStationCode: '',
-    stops: [{ index: 0, code: '', departureTime: '', dayOffset: 0 }, { index: 1, code: '', arrivalTime: '', dayOffset: 0 }],
+    stops: [
+      { index: 0, code: '', departureTime: '', arrivalTime: null, dayOffset: 0 }, // Origin: departure only
+      { index: 1, code: '', arrivalTime: '', departureTime: null, dayOffset: 0 }  // Destination: arrival only
+    ],
     coaches: [{ coachId: '', type: '', totalSeats: '' }]
   });
 
   useEffect(() => {
     if (editingTrain) {
-      setFormData(editingTrain);
+      // Ensure proper display of existing train data according to backend rules
+      const processedTrain = {
+        ...editingTrain,
+        stops: editingTrain.stops?.map((stop, index) => ({
+          ...stop,
+          // Ensure null values are displayed as empty strings for form inputs
+          arrivalTime: stop.arrivalTime || '',
+          departureTime: stop.departureTime || ''
+        })) || []
+      };
+      setFormData(processedTrain);
     }
   }, [editingTrain]);
 
@@ -524,6 +537,21 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
     
     const newStops = [...formData.stops];
     newStops[index] = { ...newStops[index], [name]: value };
+    
+    // Backend compliance: Clear inappropriate time fields
+    const isFirstStop = index === 0;
+    const isLastStop = index === newStops.length - 1;
+    
+    if (isFirstStop && name === 'arrivalTime') {
+      // First stop should not have arrival time
+      newStops[index].arrivalTime = '';
+    }
+    
+    if (isLastStop && name === 'departureTime') {
+      // Last stop should not have departure time
+      newStops[index].departureTime = '';
+    }
+    
     setFormData(prev => ({ ...prev, stops: newStops }));
   };
 
@@ -535,9 +563,20 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
   };
   
   const addStop = () => {
+    const newStopIndex = formData.stops.length;
+    const newStop = { 
+      index: newStopIndex, 
+      code: '', 
+      arrivalTime: '', 
+      departureTime: '', 
+      dayOffset: 0 
+    };
+    
+    // If this is becoming the new last stop, clear departure time
+    // If there was a previous last stop, it now becomes intermediate and needs both times
     setFormData(prev => ({
       ...prev,
-      stops: [...prev.stops, { index: prev.stops.length, code: '', arrivalTime: '', departureTime: '', dayOffset: 0 }]
+      stops: [...prev.stops, newStop]
     }));
   };
 
@@ -550,7 +589,49 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave(formData);
+    
+    // Backend compliance validation
+    const sanitizedFormData = { ...formData };
+    
+    // Ensure stops follow backend rules
+    sanitizedFormData.stops = sanitizedFormData.stops.map((stop, index) => {
+      const isFirstStop = index === 0;
+      const isLastStop = index === sanitizedFormData.stops.length - 1;
+      
+      const sanitizedStop = { ...stop };
+      
+      // Backend requirement: First stop has no arrival time
+      if (isFirstStop) {
+        sanitizedStop.arrivalTime = null;
+      }
+      
+      // Backend requirement: Last stop has no departure time  
+      if (isLastStop) {
+        sanitizedStop.departureTime = null;
+      }
+      
+      // Convert empty strings to null for backend
+      if (sanitizedStop.arrivalTime === '') sanitizedStop.arrivalTime = null;
+      if (sanitizedStop.departureTime === '') sanitizedStop.departureTime = null;
+      
+      return sanitizedStop;
+    });
+    
+    // Validate that first and last stations match the root codes
+    if (sanitizedFormData.stops.length > 0) {
+      if (sanitizedFormData.stops[0].code !== sanitizedFormData.startStationCode) {
+        toast.error('First stop must match the start station code');
+        return;
+      }
+      
+      const lastIndex = sanitizedFormData.stops.length - 1;
+      if (sanitizedFormData.stops[lastIndex].code !== sanitizedFormData.endStationCode) {
+        toast.error('Last stop must match the end station code');
+        return;
+      }
+    }
+    
+    onSave(sanitizedFormData);
   };
 
   return (
@@ -577,6 +658,8 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
             value={formData.number}
             onChange={handleChange}
             required
+            inputProps={{ maxLength: 5, pattern: '[0-9]{5}' }}
+            helperText="Must be exactly 5 digits (e.g., 12345)"
           />
         </Grid>
         <Grid item xs={12} md={6}>
@@ -604,9 +687,14 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
       <Divider sx={{ my: 3 }} />
 
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-        <Typography variant="h6" sx={{ fontWeight: 600, color: 'text.primary' }}>
-          Stops
-        </Typography>
+        <Box>
+          <Typography variant="h6" sx={{ fontWeight: 600, color: 'text.primary' }}>
+            Stops
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+            🚀 Origin: departure time only • 🚉 Intermediate: both times required • 🏁 Destination: arrival time only
+          </Typography>
+        </Box>
         <Button 
           variant="outlined" 
           onClick={addStop}
@@ -615,57 +703,97 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
         >
           Add Stop
         </Button>
-      </Box>
-      
-      <Stack spacing={2} mb={3}>
-        {formData.stops.map((stop, index) => (
-          <Card key={index} sx={{ p: 2, bgcolor: 'grey.50' }}>
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={3}>
-                <TextField
-                  fullWidth
-                  label="Station Code"
-                  name="code"
-                  value={stop.code}
-                  onChange={(e) => handleStopChange(index, e)}
-                  required
-                  size="small"
-                />
-              </Grid>
-              <Grid item xs={12} md={3}>
-                <Time24HourInput
-                  label="Arrival Time"
-                  name="arrivalTime"
-                  value={stop.arrivalTime}
-                  onChange={(e) => handleStopChange(index, e)}
-                  size="small"
-                />
-              </Grid>
-              <Grid item xs={12} md={3}>
-                <Time24HourInput
-                  label="Departure Time"
-                  name="departureTime"
-                  value={stop.departureTime}
-                  onChange={(e) => handleStopChange(index, e)}
-                  size="small"
-                />
-              </Grid>
-              <Grid item xs={12} md={3}>
-                <TextField
-                  fullWidth
-                  label="Day Offset"
-                  name="dayOffset"
-                  type="number"
-                  value={stop.dayOffset || 0}
-                  onChange={(e) => handleStopChange(index, e)}
-                  inputProps={{ min: 0, max: 7 }}
-                  size="small"
-                  helperText="Days after departure"
-                />
-              </Grid>
-            </Grid>
-          </Card>
-        ))}
+      </Box>        <Stack spacing={2} mb={3}>
+          {formData.stops.map((stop, index) => {
+            const isFirstStop = index === 0;
+            const isLastStop = index === formData.stops.length - 1;
+            const isIntermediateStop = !isFirstStop && !isLastStop;
+            
+            return (
+              <Card key={index} sx={{ 
+                p: 2, 
+                bgcolor: isFirstStop ? 'rgba(76, 175, 80, 0.05)' : isLastStop ? 'rgba(244, 67, 54, 0.05)' : 'grey.50',
+                border: isFirstStop ? '1px solid rgba(76, 175, 80, 0.3)' : isLastStop ? '1px solid rgba(244, 67, 54, 0.3)' : '1px solid rgba(0,0,0,0.1)'
+              }}>
+                <Box display="flex" alignItems="center" mb={1}>
+                  <Typography variant="subtitle2" fontWeight="medium" color={
+                    isFirstStop ? 'success.main' : isLastStop ? 'error.main' : 'text.primary'
+                  }>
+                    {isFirstStop ? '🚀 Origin Station' : isLastStop ? '🏁 Destination Station' : `🚉 Stop ${index + 1}`}
+                  </Typography>
+                  {isFirstStop && (
+                    <Chip label="Departure Only" size="small" color="success" sx={{ ml: 1 }} />
+                  )}
+                  {isLastStop && (
+                    <Chip label="Arrival Only" size="small" color="error" sx={{ ml: 1 }} />
+                  )}
+                  {isIntermediateStop && (
+                    <Chip label="Both Times Required" size="small" color="info" sx={{ ml: 1 }} />
+                  )}
+                </Box>
+                <Grid container spacing={2}>
+                  <Grid item xs={12} md={3}>
+                    <TextField
+                      fullWidth
+                      label="Station Code"
+                      name="code"
+                      value={stop.code}
+                      onChange={(e) => handleStopChange(index, e)}
+                      required
+                      size="small"
+                    />
+                  </Grid>
+                  <Grid item xs={12} md={3}>
+                    <Time24HourInput
+                      label="Arrival Time"
+                      name="arrivalTime"
+                      value={stop.arrivalTime || ''}
+                      onChange={(e) => handleStopChange(index, e)}
+                      size="small"
+                      disabled={isFirstStop}
+                      required={!isFirstStop}
+                      helperText={isFirstStop ? 'Not required for origin' : isLastStop ? 'Required for destination' : 'Required for intermediate stops'}
+                      sx={{
+                        '& .MuiInputBase-input': {
+                          bgcolor: isFirstStop ? 'rgba(0,0,0,0.05)' : 'inherit'
+                        }
+                      }}
+                    />
+                  </Grid>
+                  <Grid item xs={12} md={3}>
+                    <Time24HourInput
+                      label="Departure Time"
+                      name="departureTime"
+                      value={stop.departureTime || ''}
+                      onChange={(e) => handleStopChange(index, e)}
+                      size="small"
+                      disabled={isLastStop}
+                      required={!isLastStop}
+                      helperText={isLastStop ? 'Not required for destination' : isFirstStop ? 'Required for origin' : 'Required for intermediate stops'}
+                      sx={{
+                        '& .MuiInputBase-input': {
+                          bgcolor: isLastStop ? 'rgba(0,0,0,0.05)' : 'inherit'
+                        }
+                      }}
+                    />
+                  </Grid>
+                  <Grid item xs={12} md={3}>
+                    <TextField
+                      fullWidth
+                      label="Day Offset"
+                      name="dayOffset"
+                      type="number"
+                      value={stop.dayOffset || 0}
+                      onChange={(e) => handleStopChange(index, e)}
+                      inputProps={{ min: 0, max: 7 }}
+                      size="small"
+                      helperText="Days after departure"
+                    />
+                  </Grid>
+                </Grid>
+              </Card>
+            );
+          })}
       </Stack>
 
       <Divider sx={{ my: 3 }} />
