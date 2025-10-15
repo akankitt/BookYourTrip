@@ -99,7 +99,11 @@ export const ScheduleForm = ({ train, editingSchedule, onSave, onClose }) => {
           <hr />
           {/* --- END OF RESTORED PART --- */}
 
-          <h3>Journey Legs</h3>
+          <h3>Journey Legs - Base Pricing Setup</h3>
+          <p style={{ marginBottom: '1rem', color: '#666', fontSize: '0.9rem' }}>
+            Set your <strong>base prices</strong> for each route segment and coach type. 
+            The system will automatically apply dynamic pricing (demand, urgency, day-of-week surcharges) on top of these base prices.
+          </p>
           {legs.map((leg, legIndex) => (
             <div key={legIndex} className="leg-section">
               <h4>Leg {legIndex + 1}: {leg._display.startCode} → {leg._display.endCode}</h4>
@@ -107,8 +111,26 @@ export const ScheduleForm = ({ train, editingSchedule, onSave, onClose }) => {
               {leg.detailsByCoach.map((coach, coachIndex) => (
                 <div key={coachIndex} className="coach-detail-item">
                   <strong>{coach.coachId}</strong>
-                  <input type="number" name="price" value={coach.price} onChange={(e) => handleDetailChange(legIndex, coachIndex, e)} placeholder="Base Price" required />
-                  <input type="number" name="seatsLeft" value={coach.seatsLeft} onChange={(e) => handleDetailChange(legIndex, coachIndex, e)} placeholder="Seats Left" required />
+                  <input 
+                    type="number" 
+                    name="price" 
+                    value={coach.price} 
+                    onChange={(e) => handleDetailChange(legIndex, coachIndex, e)} 
+                    placeholder="Base Price (₹)" 
+                    required 
+                    min="10"
+                    step="10"
+                  />
+                  <input 
+                    type="number" 
+                    name="seatsLeft" 
+                    value={coach.seatsLeft} 
+                    onChange={(e) => handleDetailChange(legIndex, coachIndex, e)} 
+                    placeholder="Seats Available" 
+                    required 
+                    min="0"
+                    max={coach.totalSeats}
+                  />
                 </div>
               ))}
             </div>
