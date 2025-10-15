@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Container,
-  Paper,
   Box,
   TextField,
   Button,
@@ -14,10 +13,7 @@ import {
   Grid,
   Card,
   CardContent,
-  Divider,
   Stack,
-  Checkbox,
-  FormControlLabel,
 } from '@mui/material';
 import { 
   Visibility, 
@@ -25,7 +21,6 @@ import {
   Email, 
   Lock, 
   Person,
-  Business,
   CheckCircleOutline,
   SecurityOutlined,
   Speed,
@@ -44,7 +39,6 @@ import {
   testimonialStyles,
   formFieldStyles,
   formButtonStyles,
-  socialButtonsStyles,
   formUtilityStyles,
   authTypographyStyles,
 } from '../../styles/auth';

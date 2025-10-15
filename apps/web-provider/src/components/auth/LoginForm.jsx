@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Container,
-  Paper,
   Box,
   TextField,
   Button,
@@ -14,10 +13,7 @@ import {
   Grid,
   Card,
   CardContent,
-  Divider,
   Stack,
-  Checkbox,
-  FormControlLabel,
 } from '@mui/material';
 import { 
   Visibility, 
@@ -43,7 +39,6 @@ import {
   trustBadgeStyles,
   formFieldStyles,
   formButtonStyles,
-  socialButtonsStyles,
   formUtilityStyles,
   authTypographyStyles,
 } from '../../styles/auth';
@@ -54,7 +49,7 @@ const LoginForm = () => {
   const [generalError, setGeneralError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+
   
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -223,23 +218,6 @@ const LoginForm = () => {
                       ),
                     }}
                   />
-
-                  <Box sx={formUtilityStyles.rememberMeContainer}>
-                    <FormControlLabel
-                      control={
-                        <Checkbox
-                          checked={rememberMe}
-                          onChange={(e) => setRememberMe(e.target.checked)}
-                          size="small"
-                        />
-                      }
-                      label={<Typography {...authTypographyStyles.checkboxLabel}>Remember me</Typography>}
-                    />
-                    
-                    <Link href="#" variant="body2" sx={formUtilityStyles.forgotPasswordLink}>
-                      Forgot password?
-                    </Link>
-                  </Box>
 
                   <Button
                     type="submit"
