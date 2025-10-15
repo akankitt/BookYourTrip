@@ -134,3 +134,22 @@ export const sendChatMessage = async (query, conversationId) => {
   const { data } = await apiClient.post('/api/agent/chat', payload);
   return data; // Expected to return { response, conversationId }
 };
+
+
+/**
+ * Changes the user's email address.
+ * @param {object} payload - { newEmail, currentPassword }
+ */
+export const changeUserEmail = async (payload) => {
+  const { data } = await apiClient.put('/api/user/profile/change-email', payload);
+  return data;
+};
+
+/**
+ * Changes the user's password.
+ * @param {object} payload - { currentPassword, newPassword }
+ */
+export const changeUserPassword = async (payload) => {
+  const { data } = await apiClient.put('/api/user/profile/change-password', payload);
+  return data;
+};

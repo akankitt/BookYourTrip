@@ -198,3 +198,29 @@ export const calculatePrice = async (scheduleId, fromIndex, toIndex, coachId) =>
     });
     return data;
 };
+
+// --- Revenue Service ---
+export const getProviderRevenue = async () => {
+    const { data } = await apiClient.get('/api/booking/provider/revenue');
+    return data;
+};
+
+/**
+ * Changes the user's email address.
+ * @param {object} payload - { newEmail, currentPassword }
+ */
+export const changeProviderEmail = async (payload) => {
+  // This is handled by the user service
+  const { data } = await apiClient.put('/api/user/profile/change-email', payload);
+  return data;
+};
+
+/**
+ * Changes the user's password.
+ * @param {object} payload - { currentPassword, newPassword }
+ */
+export const changeProviderPassword = async (payload) => {
+  // This is also handled by the user service
+  const { data } = await apiClient.put('/api/user/profile/change-password', payload);
+  return data;
+};
