@@ -14,7 +14,6 @@ import {
   DialogContent,
   Chip,
   IconButton,
-  Fab,
   Alert,
   Backdrop,
   CircularProgress,
@@ -898,24 +897,6 @@ const DashboardPage = () => {
         <PageHeader
           title={`Welcome back, ${user?.name || 'Provider'}!`}
           subtitle="Manage your trains and schedules from your dashboard"
-          actions={
-            <Button 
-              variant="contained" 
-              startIcon={<Add />}
-              onClick={openTrainCreate}
-              size="large"
-              sx={{
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                '&:hover': {
-                  background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
-                },
-                px: 3,
-                py: 1.5
-              }}
-            >
-              Add New Train
-            </Button>
-          }
         />
       </Box>
 
@@ -982,18 +963,6 @@ const DashboardPage = () => {
                   <Typography variant="body2" color="text.secondary" mb={3}>
                     Get started by adding your first train to the system
                   </Typography>
-                  <Button 
-                    variant="contained" 
-                    startIcon={<Add />}
-                    onClick={openTrainCreate}
-                    size="large"
-                    sx={{
-                      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                      px: 4
-                    }}
-                  >
-                    Add New Train
-                  </Button>
                 </Box>
               ) : (
                 <Grid container spacing={2.5}>
@@ -1167,25 +1136,6 @@ const DashboardPage = () => {
         </DialogContent>
       </Dialog>
       
-      {/* Floating Action Button */}
-      <Fab 
-        color="primary" 
-        sx={{ 
-          position: 'fixed', 
-          bottom: 24, 
-          right: 24,
-          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-          '&:hover': {
-            background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
-          },
-          width: 64,
-          height: 64
-        }}
-        onClick={openTrainCreate}
-      >
-        <Add sx={{ fontSize: 32 }} />
-      </Fab>
-
       {/* Loading Backdrop */}
       <Backdrop 
         sx={{ color: '#fff', zIndex: (theme) => theme.zIndex.drawer + 1 }} 

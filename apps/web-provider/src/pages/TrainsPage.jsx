@@ -15,7 +15,6 @@ import {
   IconButton,
   Paper,
   Alert,
-  Fab,
   Backdrop,
   CircularProgress,
   TextField,
@@ -400,23 +399,6 @@ const TrainsPage = () => {
           </Paper>
         )}
       </Container>
-
-      {/* Floating Action Button */}
-      <Fab
-        color="primary"
-        sx={{
-          position: 'fixed',
-          bottom: 24,
-          right: 24,
-          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-          '&:hover': {
-            background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
-          }
-        }}
-        onClick={openTrainCreate}
-      >
-        <Add />
-      </Fab>
 
       {/* Train Form Modal */}
       <Dialog 

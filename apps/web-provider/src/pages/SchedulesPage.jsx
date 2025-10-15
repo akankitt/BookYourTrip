@@ -19,7 +19,6 @@ import {
   Chip,
   IconButton,
   Alert,
-  Fab,
   Backdrop,
   CircularProgress,
   TextField
@@ -964,22 +963,6 @@ const SchedulesPage = () => {
           )}
         </Grid>
       </Grid>
-
-      {/* Floating Action Button */}
-      {selectedTrain && (
-        <Fab 
-          color="primary" 
-          sx={{ 
-            position: 'fixed', 
-            bottom: 16, 
-            right: 16,
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-          }}
-          onClick={openScheduleCreate}
-        >
-          <Add />
-        </Fab>
-      )}
 
       {/* Schedule Form Modal */}
       <Dialog 
