@@ -1,8 +1,11 @@
 # Monorepo Train Booking System
 
+
 This is a full-stack train booking application built with the MERN stack (MongoDB, Express, React, Node.js) and designed with a microservice architecture. The system includes features like user authentication, train searching, dynamic pricing, a real-time booking process using message queues, payment integration with Stripe, and an AI agent for conversational queries.
 
+
 ## Key Features
+
 
 - **Microservice Architecture:** Independent services for Auth, Search, Booking, Payment, etc., for scalability and maintainability.
 - **User & Provider Roles:** Separate frontend applications for train ticket buyers (`web-buyer`) and train service providers (`web-provider`).
@@ -11,11 +14,15 @@ This is a full-stack train booking application built with the MERN stack (MongoD
 - **Payment Integration:** Secure payment processing using Stripe, including webhooks for payment confirmation.
 - **AI Agent:** A conversational interface powered by Google's Gemini for searching and booking trains using natural language.
 
+
 ---
+
 
 ## Project Structure
 
+
 The project is a monorepo containing separate applications and services.
+
 
 ```
 .
@@ -40,9 +47,12 @@ The project is a monorepo containing separate applications and services.
 └── package.json         # Root package.json for running all services
 ```
 
+
 ---
 
+
 ## Microservice Overview
+
 
 | Service | Port | Description |
 | :--- | :--- | :--- |
@@ -56,6 +66,7 @@ The project is a monorepo containing separate applications and services.
 | **`agent`** | 5020 | The AI agent service, powered by Gemini. Processes natural language queries to perform actions like search and booking. |
 | **`provider`** | 5004 | Manages provider-specific data, such as creating and managing their train routes and schedules. |
 | **`user`** | 5008 | Manages user profile data by allowing user to update email, password etc. |
+
 
 ---
 ## LLM Prompts
@@ -72,25 +83,34 @@ The project is a monorepo containing separate applications and services.
 11) https://gemini.google.com/share/503b6a010998
 12) https://g.co/gemini/share/c05d2fbb30bb
 
+
 ## Getting Started
+
 
 Follow these instructions to get the entire application running locally from scratch.
 
+
 ### Prerequisites
+
 
 - [Node.js](https://nodejs.org/) (v18.x or later recommended)
 - [Stripe CLI](https://stripe.com/docs/stripe-cli) for testing payment webhooks.
 
+
 ### 1. Clone the Repository
+
 
 ```bash
 git clone https://github.com/CS455-Software-Engineering/cs455-project-group-1.git
 cd cs455-project-group-1
 ```
 
+
 ### 2. First-Time Installation
 
+
 Run the setup script to install `npm` dependencies in all applications and services. This script navigates into each folder and runs `npm install`.
+
 
 **On macOS / Linux:**
 ```bash
@@ -98,14 +118,18 @@ chmod +x scripts/setup.sh
 ./scripts/setup.sh
 ```
 
+
 **On Windows:**
 ```cmd
 scripts\setup.bat
 ```
 
+
 ### 3. Running the Application
 
+
 To run all frontend and backend services concurrently, we use a tool called `concurrently`. The root `package.json` is configured to handle this.
+
 
 1.  Open a terminal in the project root.
 2.  Run the main development script:
@@ -114,72 +138,207 @@ To run all frontend and backend services concurrently, we use a tool called `con
     ```
 3.  This will start all services and apps in one terminal, with colored prefixes for each process's log output.
 
+
 ### 5. Setting Up the Payment Webhook
+
 
 For payments to be confirmed, Stripe's servers need to communicate with your local `payment` service.
 
 
+
+
 #### 1\. Install the Stripe CLI
+
 
 ```bash
 brew install stripe/stripe-cli/stripe
 ```
 
+
 After installation, connect the CLI to your Stripe account:
+
 
 ```bash
 stripe login
 ```
 
+
 #### 2\. Get Your Stripe API Keys
+
 
 1.  Log in to your [Stripe Dashboard](https://dashboard.stripe.com/).
 2.  Navigate to **Developers** \> **API keys**.
 3.  You will find your **Publishable key** (`pk_test_...`) and **Secret key** (`sk_test_...`).
 
+
 #### 3\. Configure Environment Variables
+
 
 Add your API keys to the appropriate environment (`.env`) files.
 
+
   * **Backend (`/envs/payment.env`):**
     Copy your **Secret Key** here. This key should never be exposed on the client side.
+
 
     ```env
     STRIPE_SECRET_KEY=sk_test_...
     ```
 
+
   * **Frontend (`/apps/web-buyer/.env`):**
     Copy your **Publishable Key** here. This key is safe to use in your frontend code.
+
 
     ```env
     VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...
     ```
 
+
 #### 4\. Set Up the Local Webhook
+
 
 To receive events from Stripe (like payment confirmation) on your local machine, you need to forward them using the Stripe CLI.
 
+
 1.  Make sure your main application is running.
+
 
 2.  Open a **new, separate terminal**.
 
+
 3.  Run the `listen` command, pointing it to your application's webhook endpoint. (Replace the port `5007` if yours is different).
+
 
     ```bash
     stripe listen --forward-to http://localhost:5007/stripe-webhook
     ```
 
+
 4.  The CLI will output a **webhook signing secret** (`whsec_...`). Copy it.
 
+
 5.  Paste this secret into your **backend's** `/envs/payment.env` file:
+
 
     ```env
     STRIPE_WEBHOOK_SECRET=whsec_...
     ```
 
+
 6.  **Important:** Restart your backend server for the new environment variable to be loaded. Keep the `stripe listen` terminal running in the background.
+
 
 You are now fully set up!
 - The buyer frontend is at `http://localhost:3000`.
 - The provider frontend is at `http://localhost:5173`.
 - The API Gateway is at `http://localhost:5050`.
+
+
+---
+
+
+## API Endpoints
+
+
+This section details all the available API endpoints, grouped by microservice. All routes are prefixed by the service name, for example, `/api/auth/login`.
+
+
+### Agent Service (`/api/agent`)
+
+
+-   **`POST /chat`**
+    -   **Description:** Handles all conversational queries with the AI agent. The agent can perform actions like searching for trains or getting booking information based on natural language input.
+    -   **Request Body:** `{ "query": "your natural language query" }`
+
+
+### Auth Service (`/api/auth`)
+
+
+-   **`POST /signup`**
+    -   **Description:** Registers a new user (either a buyer or a provider).
+    -   **Request Body:** `{ "name": "...", "email": "...", "password": "...", "role": "buyer" | "provider" }`
+-   **`POST /login`**
+    -   **Description:** Authenticates a user and returns an access token and a refresh token.
+    -   **Request Body:** `{ "email": "...", "password": "..." }`
+-   **`POST /refresh`**
+    -   **Description:** Issues a new access token using a valid refresh token.
+-   **`POST /logout`**
+    -   **Description:** Clears the refresh token, effectively logging the user out.
+-   **`GET /me`**
+    -   **Description:** Retrieves the profile of the currently authenticated user.
+
+
+### Booking Service (`/api/booking`)
+
+
+-   **`POST /`**
+    -   **Description:** Creates a new booking request. This initiates an asynchronous process to reserve the seats.
+    -   **Request Body:** `{ "journeyId": "...", "seatCount": "..." }`
+-   **`GET /:bookingId/status`**
+    -   **Description:** Retrieves the current status of a specific booking (e.g., `pending`, `confirmed`, `failed`).
+-   **`POST /:bookingId/initiate-payment`**
+    -   **Description:** Creates a Stripe Payment Intent for the specified booking, allowing the user to proceed with payment.
+-   **`GET /user-bookings`**
+    -   **Description:** Retrieves a list of all bookings made by the currently authenticated user.
+-   **`POST /:bookingId/cancel`**
+    -   **Description:** Cancels a booking.
+
+
+### Provider Service (`/api/provider`)
+
+
+#### Train Management (`/api/provider/trains`)
+
+
+-   **`POST /trains`**
+    -   **Description:** Creates a new train for the provider.
+    -   **Request Body:** `{ "name": "...", "type": "...", "totalSeats": "..." }`
+-   **`GET /trains`**
+    -   **Description:** Retrieves all trains belonging to the authenticated provider.
+-   **`GET /trains/:id`**
+    -   **Description:** Retrieves a specific train by its ID.
+-   **`PUT /trains/:id`**
+    -   **Description:** Updates the details of a specific train.
+-   **`DELETE /trains/:id`**
+    -   **Description:** Deletes a specific train.
+
+
+#### Schedule Management (`/api/provider/schedules`)
+
+
+-   **`POST /`**
+    -   **Description:** Creates a new schedule for one of the provider's trains.
+-   **`GET /`**
+    -   **Description:** Retrieves all schedules created by the authenticated provider.
+-   **`GET /train/:trainId`**
+    -   **Description:** Retrieves all schedules associated with a specific train ID.
+-   **`PUT /:scheduleId`**
+    -   **Description:** Updates a specific schedule.
+-   **`DELETE /:scheduleId`**
+    -   **Description:** Deletes a specific schedule.
+
+
+### Search Service (`/api/search`)
+
+
+-   **`GET /`**
+    -   **Description:** Searches for available train journeys based on query parameters.
+    -   **Query Params:** `from`, `to`, `date`
+-   **`POST /price`**
+    -   **Description:** Calculates and returns the real-time dynamic price for a selected journey, considering factors like demand and time.
+    -   **Request Body:** `{ "journeyId": "..." }`
+
+
+### User Service (`/api/user`)
+
+
+-   **`GET /profile`**
+    -   **Description:** Retrieves the profile information of the authenticated user.
+-   **`PUT /profile`**
+    -   **Description:** Updates the user's profile information (e.g., name).
+-   **`PUT /profile/change-email`**
+    -   **Description:** Updates the user's email address.
+-   **`PUT /profile/change-password`**
+    -   **Description:** Allows the user to change their password.
+
