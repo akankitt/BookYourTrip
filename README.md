@@ -68,6 +68,9 @@ The project is a monorepo containing separate applications and services.
 7) https://g.co/gemini/share/f7da0df40a9e
 8) https://g.co/gemini/share/ddd72da5411c
 9) https://chatgpt.com/share/68efa9d5-032c-8004-b542-cf36b761add0
+10) https://g.co/gemini/share/11284bb0e500
+11) https://gemini.google.com/share/503b6a010998
+12) https://g.co/gemini/share/c05d2fbb30bb
 
 ## Getting Started
 
@@ -115,14 +118,66 @@ To run all frontend and backend services concurrently, we use a tool called `con
 
 For payments to be confirmed, Stripe's servers need to communicate with your local `payment` service.
 
-1.  Open a **new, separate terminal**.
-2.  Run the Stripe CLI to forward events:
+
+#### 1\. Install the Stripe CLI
+
+```bash
+brew install stripe/stripe-cli/stripe
+```
+
+After installation, connect the CLI to your Stripe account:
+
+```bash
+stripe login
+```
+
+#### 2\. Get Your Stripe API Keys
+
+1.  Log in to your [Stripe Dashboard](https://dashboard.stripe.com/).
+2.  Navigate to **Developers** \> **API keys**.
+3.  You will find your **Publishable key** (`pk_test_...`) and **Secret key** (`sk_test_...`).
+
+#### 3\. Configure Environment Variables
+
+Add your API keys to the appropriate environment (`.env`) files.
+
+  * **Backend (`/services/payment/.env`):**
+    Copy your **Secret Key** here. This key should never be exposed on the client side.
+
+    ```env
+    STRIPE_SECRET_KEY=sk_test_...
+    ```
+
+  * **Frontend (`/client/.env`):**
+    Copy your **Publishable Key** here. This key is safe to use in your frontend code.
+
+    ```env
+    VITE_STRIPE_PUBLISHABLE_KEY=pk_test_...
+    ```
+
+#### 4\. Set Up the Local Webhook
+
+To receive events from Stripe (like payment confirmation) on your local machine, you need to forward them using the Stripe CLI.
+
+1.  Make sure your main application is running.
+
+2.  Open a **new, separate terminal**.
+
+3.  Run the `listen` command, pointing it to your application's webhook endpoint. (Replace the port `5007` if yours is different).
+
     ```bash
     stripe listen --forward-to http://localhost:5007/stripe-webhook
     ```
-3.  The CLI will give you a webhook signing secret (`whsec_...`). Copy it.
-4.  Paste this secret as the value for `STRIPE_WEBHOOK_SECRET` in your `services/payment/.env` file.
-5.  **Restart** the main application (`npm run dev`) for the change to take effect. Keep the `stripe listen` terminal running.
+
+4.  The CLI will output a **webhook signing secret** (`whsec_...`). Copy it.
+
+5.  Paste this secret into your **backend's** `.env` file:
+
+    ```env
+    STRIPE_WEBHOOK_SECRET=whsec_...
+    ```
+
+6.  **Important:** Restart your backend server for the new environment variable to be loaded. Keep the `stripe listen` terminal running in the background.
 
 You are now fully set up!
 - The buyer frontend is at `http://localhost:3000`.
