@@ -1,10 +1,16 @@
 # Monorepo Train Booking System
 
 
+
+
 This is a full-stack train booking application built with the MERN stack (MongoDB, Express, React, Node.js) and designed with a microservice architecture. The system includes features like user authentication, train searching, dynamic pricing, a real-time booking process using message queues, payment integration with Stripe, and an AI agent for conversational queries.
 
 
+
+
 ## Key Features
+
+
 
 
 - **Microservice Architecture:** Independent services for Auth, Search, Booking, Payment, etc., for scalability and maintainability.
@@ -15,13 +21,21 @@ This is a full-stack train booking application built with the MERN stack (MongoD
 - **AI Agent:** A conversational interface powered by Google's Gemini for searching and booking trains using natural language.
 
 
+
+
 ---
+
+
 
 
 ## Project Structure
 
 
+
+
 The project is a monorepo containing separate applications and services.
+
+
 
 
 ```
@@ -48,10 +62,16 @@ The project is a monorepo containing separate applications and services.
 ```
 
 
+
+
 ---
 
 
+
+
 ## Microservice Overview
+
+
 
 
 | Service | Port | Description |
@@ -66,6 +86,8 @@ The project is a monorepo containing separate applications and services.
 | **`agent`** | 5020 | The AI agent service, powered by Gemini. Processes natural language queries to perform actions like search and booking. |
 | **`provider`** | 5004 | Manages provider-specific data, such as creating and managing their train routes and schedules. |
 | **`user`** | 5008 | Manages user profile data by allowing user to update email, password etc. |
+
+
 
 
 ---
@@ -84,20 +106,32 @@ The project is a monorepo containing separate applications and services.
 12) https://g.co/gemini/share/c05d2fbb30bb
 
 
+
+
 ## Getting Started
+
+
 
 
 Follow these instructions to get the entire application running locally from scratch.
 
 
+
+
 ### Prerequisites
+
+
 
 
 - [Node.js](https://nodejs.org/) (v18.x or later recommended)
 - [Stripe CLI](https://stripe.com/docs/stripe-cli) for testing payment webhooks.
 
 
+
+
 ### 1. Clone the Repository
+
+
 
 
 ```bash
@@ -106,10 +140,16 @@ cd cs455-project-group-1
 ```
 
 
+
+
 ### 2. First-Time Installation
 
 
+
+
 Run the setup script to install `npm` dependencies in all applications and services. This script navigates into each folder and runs `npm install`.
+
+
 
 
 **On macOS / Linux:**
@@ -119,16 +159,24 @@ chmod +x scripts/setup.sh
 ```
 
 
+
+
 **On Windows:**
 ```cmd
 scripts\setup.bat
 ```
 
 
+
+
 ### 3. Running the Application
 
 
+
+
 To run all frontend and backend services concurrently, we use a tool called `concurrently`. The root `package.json` is configured to handle this.
+
+
 
 
 1.  Open a terminal in the project root.
@@ -139,7 +187,11 @@ To run all frontend and backend services concurrently, we use a tool called `con
 3.  This will start all services and apps in one terminal, with colored prefixes for each process's log output.
 
 
+
+
 ### 5. Setting Up the Payment Webhook
+
+
 
 
 For payments to be confirmed, Stripe's servers need to communicate with your local `payment` service.
@@ -147,7 +199,15 @@ For payments to be confirmed, Stripe's servers need to communicate with your loc
 
 
 
+
+
+
+
 #### 1\. Install the Stripe CLI
+The Stripe CLI allows your local application to receive webhook events from Stripe.
+
+
+**macOS / Linux (via Homebrew):**
 
 
 ```bash
@@ -155,7 +215,65 @@ brew install stripe/stripe-cli/stripe
 ```
 
 
+**Windows (via Scoop)**
+
+
+If you have Scoop installed:
+
+
+```bash
+scoop install stripe
+```
+
+
+If you don't have Scoop installed, install it first:
+
+
+```powershell
+Set-ExecutionPolicy RemoteSigned -scope CurrentUser
+irm get.scoop.sh | iex
+```
+Then run:
+
+
+```bash
+scoop install stripe
+```
+
+
+**Alternative (Manual Download for all platforms)**
+
+
+If the installer fails, download and install manually:
+
+
+1. Go to the official download page:
+https://github.com/stripe/stripe-cli/releases
+
+
+2. Download the latest version for your OS (Windows .zip, macOS/Linux .tar.gz).
+
+
+3. Extract it to a folder (e.g., C:\Program Files\Stripe or /usr/local/bin).
+
+
+4. Add that folder to your PATH environment variable.
+
+
+5. Verify the installation:
+
+
+```bash
+stripe version
+```
+
+
+#### 2\. Login to your Stripe Account
+
+
 After installation, connect the CLI to your Stripe account:
+
+
 
 
 ```bash
@@ -163,7 +281,11 @@ stripe login
 ```
 
 
-#### 2\. Get Your Stripe API Keys
+
+
+#### 3\. Get Your Stripe API Keys
+
+
 
 
 1.  Log in to your [Stripe Dashboard](https://dashboard.stripe.com/).
@@ -171,14 +293,22 @@ stripe login
 3.  You will find your **Publishable key** (`pk_test_...`) and **Secret key** (`sk_test_...`).
 
 
-#### 3\. Configure Environment Variables
+
+
+#### 4\. Configure Environment Variables
+
+
 
 
 Add your API keys to the appropriate environment (`.env`) files.
 
 
+
+
   * **Backend (`/envs/payment.env`):**
     Copy your **Secret Key** here. This key should never be exposed on the client side.
+
+
 
 
     ```env
@@ -186,8 +316,12 @@ Add your API keys to the appropriate environment (`.env`) files.
     ```
 
 
+
+
   * **Frontend (`/apps/web-buyer/.env`):**
     Copy your **Publishable Key** here. This key is safe to use in your frontend code.
+
+
 
 
     ```env
@@ -195,19 +329,31 @@ Add your API keys to the appropriate environment (`.env`) files.
     ```
 
 
-#### 4\. Set Up the Local Webhook
+
+
+#### 5\. Set Up the Local Webhook
+
+
 
 
 To receive events from Stripe (like payment confirmation) on your local machine, you need to forward them using the Stripe CLI.
 
 
+
+
 1.  Make sure your main application is running.
+
+
 
 
 2.  Open a **new, separate terminal**.
 
 
+
+
 3.  Run the `listen` command, pointing it to your application's webhook endpoint. (Replace the port `5007` if yours is different).
+
+
 
 
     ```bash
@@ -215,10 +361,16 @@ To receive events from Stripe (like payment confirmation) on your local machine,
     ```
 
 
+
+
 4.  The CLI will output a **webhook signing secret** (`whsec_...`). Copy it.
 
 
+
+
 5.  Paste this secret into your **backend's** `/envs/payment.env` file:
+
+
 
 
     ```env
@@ -226,7 +378,11 @@ To receive events from Stripe (like payment confirmation) on your local machine,
     ```
 
 
+
+
 6.  **Important:** Restart your backend server for the new environment variable to be loaded. Keep the `stripe listen` terminal running in the background.
+
+
 
 
 You are now fully set up!
@@ -235,16 +391,26 @@ You are now fully set up!
 - The API Gateway is at `http://localhost:5050`.
 
 
+
+
 ---
+
+
 
 
 ## API Endpoints
 
 
+
+
 This section details all the available API endpoints, grouped by microservice. All routes are prefixed by the service name, for example, `/api/auth/login`.
 
 
+
+
 ### Agent Service (`/api/agent`)
+
+
 
 
 -   **`POST /chat`**
@@ -252,7 +418,11 @@ This section details all the available API endpoints, grouped by microservice. A
     -   **Request Body:** `{ "query": "your natural language query" }`
 
 
+
+
 ### Auth Service (`/api/auth`)
+
+
 
 
 -   **`POST /signup`**
@@ -269,7 +439,11 @@ This section details all the available API endpoints, grouped by microservice. A
     -   **Description:** Retrieves the profile of the currently authenticated user.
 
 
+
+
 ### Booking Service (`/api/booking`)
+
+
 
 
 -   **`POST /`**
@@ -285,10 +459,16 @@ This section details all the available API endpoints, grouped by microservice. A
     -   **Description:** Cancels a booking.
 
 
+
+
 ### Provider Service (`/api/provider`)
 
 
+
+
 #### Train Management (`/api/provider/trains`)
+
+
 
 
 -   **`POST /trains`**
@@ -304,7 +484,11 @@ This section details all the available API endpoints, grouped by microservice. A
     -   **Description:** Deletes a specific train.
 
 
+
+
 #### Schedule Management (`/api/provider/schedules`)
+
+
 
 
 -   **`POST /`**
@@ -319,7 +503,11 @@ This section details all the available API endpoints, grouped by microservice. A
     -   **Description:** Deletes a specific schedule.
 
 
+
+
 ### Search Service (`/api/search`)
+
+
 
 
 -   **`GET /`**
@@ -330,7 +518,11 @@ This section details all the available API endpoints, grouped by microservice. A
     -   **Request Body:** `{ "journeyId": "..." }`
 
 
+
+
 ### User Service (`/api/user`)
+
+
 
 
 -   **`GET /profile`**
@@ -341,4 +533,8 @@ This section details all the available API endpoints, grouped by microservice. A
     -   **Description:** Updates the user's email address.
 -   **`PUT /profile/change-password`**
     -   **Description:** Allows the user to change their password.
+
+
+
+
 
