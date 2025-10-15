@@ -7,7 +7,10 @@
     "start": "npm run api",
     "api": "node index.js",
     "worker": "node worker.js",
-    "dev": "npm run api & npm run worker"
+    "dev": "npm run api & npm run worker",
+    "start:booking-api": "node index.js",
+    "start:booking-worker": "node worker.js",
+    "start:booking-listener": "node listner.js"
   },
   "dependencies": {
     "amqplib": "^0.10.9",

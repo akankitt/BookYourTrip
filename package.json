@@ -1,6 +1,16 @@
 {
+  "name": "train-booking-monorepo",
+  "version": "1.0.0",
+  "description": "Root package for running all train booking microservices and apps.",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail \"npm run dev:web-buyer --prefix apps/web-buyer\" \"npm run dev:web-provider --prefix apps/web-provider\" \"npm run start:gateway --prefix services/api-gateway\" \"npm run start:auth --prefix services/auth\" \"npm run start:search --prefix services/search\" \"npm run start:booking-api --prefix services/booking\" \"npm run start:booking-worker --prefix services/booking\" \"npm run start:booking-listener --prefix services/booking\" \"npm run start:payment --prefix services/payment\" \"npm run start:pricing --prefix services/pricing\" \"npm run start:agent --prefix services/agent\" \"npm run start:provider --prefix services/provider\" \"npm run start:user --prefix services/user\""
+  },
   "dependencies": {
-    "dotenv": "^17.2.3",
-    "express": "^5.1.0"
+    "dotenv": "^16.4.5",
+    "express": "^5.0.0-beta.1"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
   }
 }
