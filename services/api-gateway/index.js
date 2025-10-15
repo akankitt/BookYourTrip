@@ -27,8 +27,8 @@ app.use(cors({
     credentials: true 
 }));
 app.use(morgan('dev'));
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false });
-app.use(limiter);
+// const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false });
+// app.use(limiter);
 
 // Centralized Authentication Check - runs before any proxying.
 app.use(validateAndPassUserInfo);

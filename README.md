@@ -88,9 +88,60 @@ The project is a monorepo containing separate applications and services.
 | **`user`** | 5008 | Manages user profile data by allowing user to update email, password etc. |
 
 
-
-
 ---
+
+## Non-Functional Requirements 
+The system is designed to meet several non-functional requirements:
+
+### Load Testing
+
+The repository includes a comprehensive load testing script: `scripts/run_load_test.sh`. This script simulates real-world usage by seeding inventory and running a large number of concurrent booking attempts, allowing you to measure system performance and reliability.
+
+### What Does It Test?
+
+- **Inventory Seeding:** Simulates multiple providers, each creating several trains and schedules.
+- **Booking Simulation:** Runs hundreds of booking attempts in parallel, mimicking real user load.
+- **Concurrency:** Tests the system's ability to handle multiple simultaneous booking requests and showcases prevention of double-booking and overbooking.
+- **Metrics Collected:**
+  - **Total Booking Attempts**
+  - **Successful Bookings**
+  - **Failed Bookings**
+  - **Success Rate (%)**
+  - **Total Time Elapsed (seconds)**
+  - **Bookings Per Second (average throughput)**
+  - **Failure Log:** Last 5 failures are shown for debugging.
+
+### Default Test Parameters
+
+The script is pre-configured with the following initial metrics:
+
+- **Providers:** 5
+- **Trains per Provider:** 10
+- **Schedules per Train:** 10
+- **Total Booking Attempts:** 250
+- **Concurrent Users:** 10
+
+You can adjust these values by editing the variables at the top of `scripts/run_load_test.sh`.
+
+### How to Run the Load Test
+
+1. **Make the script executable:**
+
+  ```bash
+  chmod +x scripts/run_load_test.sh
+  ```
+
+2. **Run the script:**
+
+  ```bash
+  ./scripts/run_load_test.sh
+  ```
+
+3. **View the results:**
+  - The script prints a summary report to the terminal after completion.
+  - Detailed logs are saved in `scripts/successes.log` and `scripts/failures.log`.
+
+**Note:** Ensure all backend services are running before executing the load test for accurate results.
 ## LLM Prompts
 1) https://gemini.google.com/share/503b6a010998
 2) https://www.perplexity.ai/search/from-where-can-i-get-a-use-cas-chjAQ1vORJGpas6SUzmHmQ#2
@@ -189,7 +240,7 @@ To run all frontend and backend services concurrently, we use a tool called `con
 
 
 
-### 5. Setting Up the Payment Webhook
+### 4. Setting Up the Payment Webhook
 
 
 
