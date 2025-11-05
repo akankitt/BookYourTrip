@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { searchForTrains } from '../../services/apiClient';
 import { BookingModal } from '../bookings/BookingModal';
 import { Toast } from './SuccessToast';
 import './TrainSearch.css';
 
-// Accept setActiveView as a prop to enable redirection from the parent HomePage
-export const TrainSearch = ({ setActiveView }) => {
+export const TrainSearch = () => {
+  const navigate = useNavigate();
   // State for search form inputs
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -86,10 +87,7 @@ export const TrainSearch = ({ setActiveView }) => {
 
     // Redirect to "My Bookings" page after 2 seconds
     setTimeout(() => {
-      // Check if setActiveView is a function before calling it
-      if (typeof setActiveView === 'function') {
-        setActiveView('bookings');
-      }
+      navigate('/bookings');
     }, 2000);
   };
 

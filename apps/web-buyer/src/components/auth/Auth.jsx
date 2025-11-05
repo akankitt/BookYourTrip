@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext'; // Make sure the path is correct
 
 export const Auth = () => {
+  const navigate = useNavigate();
   const [authMode, setAuthMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -41,12 +43,16 @@ export const Auth = () => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
+    console.log('🔄 Attempting login with:', { email, password: '***' });
+    
     try {
       await login(email, password);
-      // On successful login, the AuthContext state will change,
-      // and your routing logic should automatically redirect the user.
+      console.log('✅ Login successful, navigating to dashboard');
+      // Navigate to dashboard after successful login
+      navigate('/', { replace: true });
     } catch (err) {
-      setError(err.response?.data?.error || 'Login failed. Please check your credentials.');
+      console.error('❌ Login failed:', err);
+      setError(err.response?.data?.error || err.message || 'Login failed. Please check your credentials.');
     } finally {
       setIsLoading(false);
     }

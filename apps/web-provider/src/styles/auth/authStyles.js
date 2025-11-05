@@ -3,10 +3,10 @@ export const authContainerStyles = {
   minHeight: '100vh',
   background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
   position: 'relative',
-  overflow: 'auto',
+  overflow: 'hidden',
   display: 'flex',
-  alignItems: { xs: 'flex-start', md: 'center' },
-  py: { xs: 2, md: 4 },
+  alignItems: 'center',
+  py: { xs: 3, md: 0 },
 };
 
 export const decorativeShapeStyles = {
@@ -38,42 +38,43 @@ export const decorativeShapeStyles = {
 export const authGridStyles = {
   container: {
     spacing: 0,
-    minHeight: { xs: 'auto', md: '100vh' },
-    alignItems: { xs: 'flex-start', md: 'center' },
+    minHeight: '100vh',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   leftColumn: {
     display: 'flex',
     flexDirection: 'column',
-    justifyContent: { xs: 'flex-start', md: 'center' },
+    justifyContent: 'center',
     alignItems: 'flex-start',
     textAlign: 'left',
-    px: { xs: 3, md: 8 },
-    py: { xs: 3, md: 4 },
+    px: { xs: 4, md: 6, lg: 8 },
+    py: { xs: 4, md: 6 },
     color: 'white',
-    minHeight: { xs: 'auto', md: '100vh' },
+    minHeight: { xs: '50vh', md: '100vh' },
   },
   rightColumn: {
     display: 'flex',
-    alignItems: { xs: 'flex-start', md: 'center' },
+    alignItems: 'center',
     justifyContent: 'center',
-    px: { xs: 2, md: 8 },
-    py: { xs: 2, md: 4 },
+    px: { xs: 3, md: 4, lg: 6 },
+    py: { xs: 4, md: 6 },
     position: 'relative',
-    minHeight: { xs: 'auto', md: '100vh' },
+    minHeight: { xs: '50vh', md: '100vh' },
   },
 };
 
 export const authCardStyles = {
   width: '100%',
-  maxWidth: { xs: '100%', sm: '480px' },
+  maxWidth: { xs: '100%', sm: '500px', md: '550px', lg: '600px' },
   background: 'rgba(255, 255, 255, 0.95)',
   backdropFilter: 'blur(20px)',
   border: '1px solid rgba(255, 255, 255, 0.2)',
-  borderRadius: { xs: 2, md: 4 },
+  borderRadius: { xs: 3, md: 4 },
   boxShadow: '0 8px 32px 0 rgba(31, 38, 135, 0.37)',
-  mx: { xs: 0, sm: 'auto' },
+  mx: 'auto',
 };
 
 export const authCardContentStyles = {
-  p: { xs: 3, md: 5 },
+  p: { xs: 4, md: 5, lg: 6 },
 };

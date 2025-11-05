@@ -1,18 +1,34 @@
 // Form styles for auth pages
 export const formFieldStyles = {
   textField: {
-    mb: { xs: 2, md: 3 },
+    mb: { xs: 2.5, md: 3 },
     '& .MuiOutlinedInput-root': {
-      fontSize: { xs: '0.9rem', md: '1rem' },
+      borderRadius: 2,
+      backgroundColor: '#fff',
+      fontSize: { xs: '1rem', md: '1rem' },
+      '&:hover .MuiOutlinedInput-notchedOutline': {
+        borderColor: '#1976d2',
+      },
+      '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+        borderColor: '#1976d2',
+        borderWidth: 2,
+      },
     },
     '& .MuiInputLabel-root': {
-      fontSize: { xs: '0.9rem', md: '1rem' },
+      color: '#666',
+      fontSize: { xs: '1rem', md: '1rem' },
+      '&.Mui-focused': {
+        color: '#1976d2',
+      },
+    },
+    '& .MuiOutlinedInput-input': {
+      padding: { xs: '16px 14px', md: '18px 14px' },
     },
   },
   nameFields: {
     container: {
       spacing: 2,
-      mb: { xs: 2, md: 3 },
+      mb: { xs: 2.5, md: 3 },
     },
   },
 };
@@ -20,15 +36,20 @@ export const formFieldStyles = {
 export const formButtonStyles = {
   primary: {
     mb: { xs: 3, md: 4 },
-    py: { xs: 1.2, md: 1.5 },
+    py: { xs: 1.5, md: 1.8 },
     background: 'linear-gradient(45deg, #667eea 30%, #764ba2 90%)',
     fontWeight: 600,
     fontSize: { xs: '1rem', md: '1.1rem' },
     textTransform: 'none',
+    borderRadius: 2,
     '&:hover': {
       background: 'linear-gradient(45deg, #5a6fd8 30%, #6a4190 90%)',
       transform: 'translateY(-2px)',
       boxShadow: '0 8px 25px rgba(102, 126, 234, 0.4)',
+    },
+    '&:disabled': {
+      background: '#ccc',
+      transform: 'none',
     },
     transition: 'all 0.3s ease',
   },

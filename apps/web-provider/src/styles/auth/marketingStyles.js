@@ -2,8 +2,8 @@
 export const marketingTypographyStyles = {
   mainHeading: {
     fontWeight: 700,
-    mb: 3,
-    fontSize: { xs: '2.5rem', md: '3.5rem' },
+    mb: { xs: 2, md: 3 },
+    fontSize: { xs: '2.2rem', md: '3rem', lg: '3.5rem' },
     lineHeight: 1.2,
     color: 'hsl(218, 81%, 95%)',
   },
@@ -13,34 +13,34 @@ export const marketingTypographyStyles = {
   },
   subtitle: {
     color: 'hsl(218, 81%, 85%)',
-    mb: 5,
-    fontSize: { xs: '1rem', md: '1.1rem' },
+    mb: { xs: 4, md: 5 },
+    fontSize: { xs: '1rem', md: '1.1rem', lg: '1.2rem' },
     lineHeight: 1.6,
-    maxWidth: '500px',
+    maxWidth: { xs: '100%', md: '500px', lg: '600px' },
   },
   featureText: {
     color: 'hsl(218, 81%, 85%)',
-    fontSize: '1.05rem',
+    fontSize: { xs: '0.95rem', md: '1.05rem' },
   },
   trustText: {
     color: 'hsl(218, 81%, 85%)',
-    fontSize: '1.05rem',
+    fontSize: { xs: '0.95rem', md: '1.05rem' },
   },
 };
 
 export const featureListStyles = {
   container: {
-    spacing: 3,
-    mb: 5,
+    spacing: { xs: 2.5, md: 3 },
+    mb: { xs: 4, md: 5 },
   },
   item: {
     display: 'flex',
     alignItems: 'center',
-    gap: 2,
+    gap: { xs: 1.5, md: 2 },
   },
   icon: {
     color: 'hsl(218, 81%, 85%)',
-    fontSize: 28,
+    fontSize: { xs: 24, md: 28 },
   },
 };
 

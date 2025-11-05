@@ -1,28 +1,41 @@
+/* User Bookings Styles - Matching web-provider theme */
 .user-bookings-container {
     padding: 2rem;
-    max-width: 1200px; /* Increased max-width for more columns */
-    margin: 2rem auto;
+    max-width: 1200px;
+    margin: 0 auto;
 }
 
 .table-responsive {
     overflow-x: auto;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    border: 1px solid #e0e0e0;
 }
 
 .user-bookings-container table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 2rem;
+    margin: 0;
 }
 
-.user-bookings-container th, .user-bookings-container td {
-    border: 1px solid #ddd;
-    padding: 12px;
+.user-bookings-container th,
+.user-bookings-container td {
+    padding: 1rem;
     text-align: left;
+    border-bottom: 1px solid #e0e0e0;
     white-space: nowrap;
 }
 
 .user-bookings-container th {
-    background-color: #f2f2f2;
+    background-color: #1976d2;
+    color: white;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.user-bookings-container tr:hover {
+    background-color: #f5f5f5;
 }
 
 .status {
@@ -30,23 +43,51 @@
     border-radius: 12px;
     color: white;
     font-size: 0.8rem;
-    font-weight: bold;
+    font-weight: 600;
     text-transform: capitalize;
 }
 
-.status.pending, .status.reserved { background-color: #ffc107; color: #333; }
-.status.confirmed { background-color: #28a745; }
-.status.completed { background-color: #17a2b8; }
-.status.cancelled, .status.expired, .status.failed, .status.failed_seat_released { background-color: #6c757d; }
-
-
-.cancel-button, .pay-button {
+.status.pending,
+.status.reserved {
+    background-color: #ff9800;
     color: white;
-    border: none;
-    padding: 0.6rem 1rem;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.9rem;
+}
+
+.status.confirmed {
+    background-color: #4caf50;
+}
+
+.status.completed {
+    background-color: #2196f3;
+}
+
+.status.cancelled,
+.status.expired,
+.status.failed,
+.status.failed_seat_released {
+    background-color: #757575;
+}
+
+.cancel-button {
+    background-color: #dc004e;
+}
+
+.cancel-button:hover {
+    background-color: #c51162;
+}
+
+.pay-button {
+    background-color: #1976d2;
+}
+
+.pay-button:hover {
+    background-color: #1565c0;
+}
+
+.cancel-button:disabled,
+.pay-button:disabled {
+    background-color: #ccc;
+    cursor: not-allowed;
 }
 
 .cancel-button { background-color: #dc3545; }
