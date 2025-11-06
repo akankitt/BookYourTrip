@@ -1,4 +1,4 @@
-require('dotenv').config({ path: __dirname + '/../../envs/payment.env' });
+require('dotenv').config();
 const express = require('express');
 const morgan = require('morgan');
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
@@ -65,6 +65,17 @@ app.post('/stripe-webhook', express.raw({ type: 'application/json' }), async (re
 // 3. APPLY JSON MIDDLEWARE (AFTER WEBHOOK ROUTE)
 // ====================================================================
 app.use(express.json());
+
+// ====================================================================
+// 3.5 HEALTH CHECK (BEFORE SECURITY MIDDLEWARE)
+// ====================================================================
+app.get('/health', (req, res) => {
+    res.status(200).json({ 
+        status: 'UP',
+        service: 'Stripe Payment Gateway',
+        queueConnected: channel !== null,
+    });
+});
 
 // ====================================================================
 // 4. SECURITY MIDDLEWARE (SKIP FOR WEBHOOK)
@@ -239,14 +250,6 @@ async function handleFailedPayment(paymentIntent, reason = 'PAYMENT_FAILED') {
 // ====================================================================
 // 7. UTILITY ENDPOINTS
 // ====================================================================
-app.get('/health', (req, res) => {
-    res.status(200).json({ 
-        status: 'UP',
-        service: 'Stripe Payment Gateway',
-        queueConnected: channel !== null,
-    });
-});
-
 app.get('/payment-intent/:id', async (req, res) => {
     try {
         const paymentIntent = await stripe.paymentIntents.retrieve(req.params.id);

@@ -16,7 +16,13 @@ const connectWithRetry = async (url, queues) => {
 
     while (true) {
         try {
-            connection = await amqplib.connect(url);
+            // Add connection options for better reliability
+            const connectionOptions = {
+                heartbeat: 60,
+                timeout: 30000,
+            };
+            
+            connection = await amqplib.connect(url, connectionOptions);
             channel = await connection.createChannel();
 
             for (const queue of queues) {
@@ -27,23 +33,27 @@ const connectWithRetry = async (url, queues) => {
 
             connection.on('error', (err) => {
                 console.error('✗ RabbitMQ connection error:', err.message);
+                isConnecting = false;
             });
 
             connection.on('close', () => {
                 console.error('✗ RabbitMQ connection closed. Attempting to reconnect...');
                 channel = null;
                 connection = null;
-                connectWithRetry(url, queues);
+                isConnecting = false;
+                setTimeout(() => connectWithRetry(url, queues), 5000);
             });
             
-            isConnecting = false;
             connectionEmitter.emit('connected'); // Notify listeners
             return;
 
         } catch (error) {
+            isConnecting = false;
             const delay = Math.min(1000 * Math.pow(2, attempt), MAX_RETRY_DELAY);
-            console.error(`✗ Failed to connect to RabbitMQ (attempt ${++attempt}). Retrying in ${delay / 1000}s...`);
+            console.error(`✗ Failed to connect to RabbitMQ (attempt ${++attempt}): ${error.message}`);
+            console.error(`   Retrying in ${delay / 1000}s...`);
             await new Promise(resolve => setTimeout(resolve, delay));
+            isConnecting = false; // Reset before retry
         }
     }
 };

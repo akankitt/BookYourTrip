@@ -1,4 +1,4 @@
-require('dotenv').config({ path: __dirname + '/../../envs/booking.env' });
+require('dotenv').config();
 const express = require('express');
 const morgan = require('morgan');
 const mongoose = require('mongoose');
@@ -32,10 +32,12 @@ const startApiServer = async () => {
         console.error('✗ API Server failed during initial setup.', error);
         process.exit(1);
     }
+    
+    // Health check endpoint - must be before auth middleware
+    app.get('/health', (req, res) => res.status(200).json({ status: 'UP' }));
       
     app.use(verifyInternalRequest);
     app.use('/', bookingRoutes);
-    app.get('/health', (req, res) => res.status(200).json({ status: 'UP' }));
     
     const PORT = process.env.PORT || 5006;
     app.listen(PORT, () => console.log(`✓ Booking service API running on port ${PORT}`));

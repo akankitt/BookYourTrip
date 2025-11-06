@@ -1,7 +1,13 @@
-FROM node:18-alpine
-WORKDIR /app
+FROM node:20-alpine
+
+WORKDIR /usr/src/app
+
 COPY package*.json ./
+
 RUN npm ci --only=production
+
 COPY . .
-EXPOSE 5000
-CMD ["node","index.js"]
+
+EXPOSE 5007
+
+CMD ["node", "index.js"]

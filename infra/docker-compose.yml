@@ -1,59 +1,239 @@
 version: '3.8'
+
 services:
-  redis:
-    image: redis:7
-    ports: ['6379:6379']
-
+  # API Gateway - exposed to host
   api-gateway:
-    build: ../services/api-gateway
-    ports: ['5000:5000']
-    env_file: ../envs/api-gateway.env
-    depends_on: []
+    build:
+      context: ../services/api-gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    env_file:
+      - ../envs/api-gateway.env
+    ports:
+      - "5050:5050"
+    networks:
+      - mern-micro-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5050/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    depends_on:
+      auth:
+        condition: service_healthy
+      user:
+        condition: service_healthy
+      provider:
+        condition: service_healthy
+      search:
+        condition: service_healthy
+      booking:
+        condition: service_healthy
+      pricing:
+        condition: service_healthy
+      payment:
+        condition: service_healthy
+      agent:
+        condition: service_healthy
+    restart: unless-stopped
 
+  # Backend Services
   auth:
-    build: ../services/auth
-    ports: ['5001:5001']
-    env_file: ../envs/auth.env
+    build:
+      context: ../services/auth
+      dockerfile: Dockerfile
+    container_name: auth-service
+    env_file:
+      - ../envs/auth.env
+    networks:
+      - mern-micro-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+
+  user:
+    build:
+      context: ../services/user
+      dockerfile: Dockerfile
+    container_name: user-service
+    env_file:
+      - ../envs/user.env
+    networks:
+      - mern-micro-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5008/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
 
   provider:
-    build: ../services/provider
-    ports: ['5004:5004']
-    env_file: ../envs/provider.env
+    build:
+      context: ../services/provider
+      dockerfile: Dockerfile
+    container_name: provider-service
+    env_file:
+      - ../envs/provider.env
+    networks:
+      - mern-micro-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
 
   search:
-    build: ../services/search
-    ports: ['5005:5005']
-    env_file: ../envs/search.env
-
-  pricing:
-    build: ../services/pricing
-    ports: ['5010:5010']
-    env_file: ../envs/pricing.env
+    build:
+      context: ../services/search
+      dockerfile: Dockerfile
+    container_name: search-service
+    env_file:
+      - ../envs/search.env
+    networks:
+      - mern-micro-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
 
   booking:
-    build: ../services/booking
-    ports: ['5006:5006']
-    env_file: ../envs/booking.env
-    depends_on: ['redis']
+    build:
+      context: ../services/booking
+      dockerfile: Dockerfile
+    container_name: booking-service
+    env_file:
+      - ../envs/booking.env
+    networks:
+      - mern-micro-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5006/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+
+  pricing:
+    build:
+      context: ../services/pricing
+      dockerfile: Dockerfile
+    container_name: pricing-service
+    env_file:
+      - ../envs/pricing.env
+    networks:
+      - mern-micro-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5010/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+
+  payment:
+    build:
+      context: ../services/payment
+      dockerfile: Dockerfile
+    container_name: payment-service
+    env_file:
+      - ../envs/payment.env
+    networks:
+      - mern-micro-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5007/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
 
   agent:
-    build: ../services/agent
-    ports: ['5020:5020']
-    env_file: ../envs/agent.env
-    depends_on: ['api-gateway']
+    build:
+      context: ../services/agent
+      dockerfile: Dockerfile
+    container_name: agent-service
+    env_file:
+      - ../envs/agent.env
+    networks:
+      - mern-micro-network
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5020/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
 
+  # Frontend Services - exposed to host
   web-buyer:
-    build: ../apps/web-buyer
-    ports: ['3000:3000']
-    env_file: ../apps/web-buyer/.env
-    command: npm run dev
-    volumes: ['../apps/web-buyer:/app']
-    depends_on: ['api-gateway']
+    build:
+      context: ../apps/web-buyer
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:5050
+        VITE_STRIPE_PUBLISHABLE_KEY: pk_test_51SDWjw2LBn0VNUy3OcH463aDM8LGKxFwht5zdLVzJWfP43AuVQV8qN5H4qncnoazw5x0RALOqUELLKoL7QY20JyH001ZbowROS
+    container_name: web-buyer
+    ports:
+      - "8080:80"
+    networks:
+      - mern-micro-network
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    restart: unless-stopped
 
   web-provider:
-    build: ../apps/web-provider
-    ports: ['3001:3001']
-    env_file: ../apps/web-provider/.env
-    command: npm run dev
-    volumes: ['../apps/web-provider:/app']
-    depends_on: ['api-gateway']
+    build:
+      context: ../apps/web-provider
+      dockerfile: Dockerfile
+    container_name: web-provider
+    ports:
+      - "8081:80"
+    networks:
+      - mern-micro-network
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  mern-micro-network:
+    driver: bridge

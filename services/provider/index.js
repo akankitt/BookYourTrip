@@ -1,4 +1,4 @@
-require('dotenv').config({ path: __dirname + '/../../envs/provider.env' });
+require('dotenv').config();
 const express = require('express');
 const morgan = require('morgan');
 const verifyInternalRequest = require('./middlewares/verifyInternalRequest.js');
@@ -17,13 +17,13 @@ connectDB().then(() => {
     scheduleCleanupJob.start();
 });
 
+// --- Health Check ---
+app.get('/health', (req, res) => res.status(200).json({ status: 'UP' }));
+
 // --- Security and Routes ---
 app.use(verifyInternalRequest);
 app.use('/', trainRoutes);
 app.use('/schedules', scheduleRoutes);
-
-// --- Health Check ---
-app.get('/health', (req, res) => res.status(200).json({ status: 'UP' }));
 
 // --- Server ---
 const PORT = process.env.PORT || 5004;

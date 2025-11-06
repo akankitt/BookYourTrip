@@ -1,6 +1,6 @@
 // listener.js (Updated)
 
-require('dotenv').config({ path: __dirname + '/../../envs/booking.env' });
+require('dotenv').config();
 const mongoose = require('mongoose');
 const { connectQueue, sendToQueue, onConnected } = require('./services/queue');
 const Booking = require('./models/bookingModel');

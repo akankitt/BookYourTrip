@@ -1,4 +1,4 @@
-require('dotenv').config({ path: __dirname + '/../../envs/pricing.env' });
+require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const morgan = require('morgan');
@@ -17,6 +17,11 @@ mongoose.connect(process.env.MONGO_URI)
     console.error('✗ MongoDB connection error:', err);
     process.exit(1);
   });
+
+// ====================================================================
+// 1.5. HEALTH CHECK (BEFORE SECURITY MIDDLEWARE)
+// ====================================================================
+app.get('/health', (req, res) => res.status(200).json({ status: 'UP' }));
 
 // ====================================================================
 // 2. SECURITY MIDDLEWARE
@@ -119,8 +124,6 @@ app.post('/calculate-price', async (req, res) => {
         res.status(500).json({ error: "An internal server error occurred." });
     }
 });
-
-app.get('/health', (req, res) => res.status(200).json({ status: 'UP' }));
 
 // ====================================================================
 // 5. START SERVER
