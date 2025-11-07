@@ -7,3 +7,7 @@ node_modules
 inventory.txt
 # macOS
 .DS_Store
+
+# Azure deployment secrets and configuration
+azure/secrets.env
+azure/envs/*.env
