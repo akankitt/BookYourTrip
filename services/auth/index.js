@@ -9,10 +9,9 @@ const authRoutes = require('./routes/authRoutes.js');
 const app = express();
 
 // --- Core Middlewares ---
-const allowedOrigins = [
-    'http://localhost:5173', // web-provider
-    'http://localhost:3000'  // web-buyer
-];
+const allowedOrigins = process.env.CORS_ORIGINS 
+    ? process.env.CORS_ORIGINS.split(',').map(origin => origin.trim())
+    : [];
 
 app.use(cors({ 
     origin: allowedOrigins,

@@ -11,13 +11,10 @@ import validateAndPassUserInfo from './middlewares/jwt-validator.js';
 const app = express();
 
 
-// CORS configuration - allow both development and production ports
-const allowedOrigins = [
-    'http://localhost:5173', // web-provider (dev)
-    'http://localhost:3000',  // web-buyer (dev)
-    'http://localhost:8080',  // web-buyer (docker)
-    'http://localhost:8081'   // web-provider (docker)
-];
+// CORS configuration - read from environment variable
+const allowedOrigins = process.env.CORS_ORIGINS 
+    ? process.env.CORS_ORIGINS.split(',').map(origin => origin.trim())
+    : [];
 
 app.use(cors({ 
     origin: allowedOrigins,
@@ -34,14 +31,14 @@ app.get('/health', (req, res) => res.status(200).json({ status: 'UP' }));
 app.use(validateAndPassUserInfo);
 
 const serviceTargets = {
-    '/api/auth': process.env.AUTH_URL || 'http://localhost:5001',
-    '/api/provider': process.env.PROVIDER_URL || 'http://localhost:5004',
-    '/api/search': process.env.SEARCH_URL || 'http://localhost:5005',
-    '/api/pricing': process.env.PRICING_URL || 'http://localhost:5010',
-    '/api/booking': process.env.BOOKING_URL || 'http://localhost:5006',
-    '/api/payment': process.env.PAYMENT_URL || 'http://localhost:5007',
-    '/api/agent': process.env.AGENT_URL || 'http://localhost:5020',
-    '/api/user': process.env.USER_URL || 'http://localhost:5008',
+    '/api/auth': process.env.AUTH_URL || 'http://auth-service:5001',
+    '/api/provider': process.env.PROVIDER_URL || 'http://provider-service:5004',
+    '/api/search': process.env.SEARCH_URL || 'http://search-service:5005',
+    '/api/pricing': process.env.PRICING_URL || 'http://pricing-service:5010',
+    '/api/booking': process.env.BOOKING_URL || 'http://booking-service:5006',
+    '/api/payment': process.env.PAYMENT_URL || 'http://payment-service:5007',
+    '/api/agent': process.env.AGENT_URL || 'http://agent-service:5020',
+    '/api/user': process.env.USER_URL || 'http://user-service:5008',
 };
 
 for (const prefix in serviceTargets) {
