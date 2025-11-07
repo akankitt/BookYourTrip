@@ -98,10 +98,19 @@ const LoginForm = () => {
       <Box sx={decorativeShapeStyles.circle} />
       <Box sx={decorativeShapeStyles.square} />
 
-      <Container maxWidth="xl" sx={{ width: '100%', px: { xs: 1, sm: 2 } }}>
-        <Grid container {...authGridStyles.container}>
+      <Container maxWidth="xl" sx={{ width: '100%', height: '100vh', px: { xs: 2, sm: 3 } }}>
+        <Grid container sx={{ minHeight: '100vh', alignItems: 'center' }}>
           {/* Left Side - Marketing Content */}
-          <Grid item xs={12} md={6} sx={{ ...authGridStyles.leftColumn, order: { xs: 2, md: 1 } }}>
+          <Grid 
+            item 
+            xs={12} 
+            md={6} 
+            sx={{ 
+              ...authGridStyles.leftColumn, 
+              order: { xs: 2, md: 1 },
+              minHeight: { xs: 'auto', md: '100vh' },
+            }}
+          >
             <Typography variant="h2" sx={marketingTypographyStyles.mainHeading}>
               Welcome Back to{' '}
               <Box component="span" sx={marketingTypographyStyles.brandText}>
@@ -154,7 +163,16 @@ const LoginForm = () => {
           </Grid>
 
           {/* Right Side - Login Form */}
-          <Grid item xs={12} md={6} sx={{ ...authGridStyles.rightColumn, order: { xs: 1, md: 2 } }}>
+          <Grid 
+            item 
+            xs={12} 
+            md={6} 
+            sx={{ 
+              ...authGridStyles.rightColumn, 
+              order: { xs: 1, md: 2 },
+              minHeight: { xs: 'auto', md: '100vh' },
+            }}
+          >
             <Card sx={authCardStyles}>
               <CardContent sx={authCardContentStyles}>
                 <Typography {...authTypographyStyles.pageTitle}>

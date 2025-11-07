@@ -1,0 +1,37 @@
+/* Layout Styles - Material UI Theme */
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: var(--background-default);
+  font-family: "Roboto", "Helvetica", "Arial", sans-serif;
+}
+
+.layout-body {
+  display: flex;
+  flex: 1;
+}
+
+.main-content {
+  flex: 1;
+  overflow-y: auto;
+  margin-left: 240px;
+  transition: margin-left 0.3s ease;
+}
+
+.content-container {
+  padding: 1.5rem;
+  max-width: 100%;
+  background-color: var(--background-default);
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .main-content {
+    margin-left: 0;
+  }
+  
+  .content-container {
+    padding: 1rem;
+  }
+}

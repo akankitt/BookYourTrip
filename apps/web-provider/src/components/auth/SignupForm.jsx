@@ -36,7 +36,6 @@ import {
   authCardContentStyles,
   marketingTypographyStyles,
   featureListStyles,
-  testimonialStyles,
   formFieldStyles,
   formButtonStyles,
   formUtilityStyles,
@@ -104,10 +103,19 @@ const SignupForm = () => {
       <Box sx={decorativeShapeStyles.circle} />
       <Box sx={decorativeShapeStyles.square} />
 
-      <Container maxWidth="xl" sx={{ width: '100%', px: { xs: 1, sm: 2 } }}>
-        <Grid container {...authGridStyles.container}>
+      <Container maxWidth="xl" sx={{ width: '100%', height: '100vh', px: { xs: 2, sm: 3 } }}>
+        <Grid container sx={{ minHeight: '100vh', alignItems: 'center' }}>
           {/* Left Side - Marketing Content */}
-          <Grid item xs={12} md={6} sx={{ ...authGridStyles.leftColumn, order: { xs: 2, md: 1 } }}>
+          <Grid 
+            item 
+            xs={12} 
+            md={6} 
+            sx={{ 
+              ...authGridStyles.leftColumn, 
+              order: { xs: 2, md: 1 },
+              minHeight: { xs: 'auto', md: '100vh' },
+            }}
+          >
             <Typography variant="h2" sx={marketingTypographyStyles.mainHeading}>
               The best platform{' '}
               <Box component="span" sx={marketingTypographyStyles.brandText}>
@@ -150,20 +158,19 @@ const SignupForm = () => {
                 </Typography>
               </Box>
             </Stack>
-
-            <Box sx={testimonialStyles.container}>
-              <Typography variant="body2" sx={testimonialStyles.quote}>
-                "RailConnect transformed our operations completely. We went from manual 
-                scheduling to a fully automated system in just one week!"
-              </Typography>
-              <Typography variant="body2" sx={testimonialStyles.author}>
-                - Sarah Johnson, Metro Rail Services
-              </Typography>
-            </Box>
           </Grid>
 
           {/* Right Side - Signup Form */}
-          <Grid item xs={12} md={6} sx={{ ...authGridStyles.rightColumn, order: { xs: 1, md: 2 } }}>
+          <Grid 
+            item 
+            xs={12} 
+            md={6} 
+            sx={{ 
+              ...authGridStyles.rightColumn, 
+              order: { xs: 1, md: 2 },
+              minHeight: { xs: 'auto', md: '100vh' },
+            }}
+          >
             <Card sx={authCardStyles}>
               <CardContent sx={authCardContentStyles}>
                 <Typography {...authTypographyStyles.pageTitle}>

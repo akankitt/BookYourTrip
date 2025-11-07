@@ -3,7 +3,7 @@ node_modules/
 # envs/*.env
 dist/
 *.log
-
+node_modules
 inventory.txt
 # macOS
 .DS_Store
