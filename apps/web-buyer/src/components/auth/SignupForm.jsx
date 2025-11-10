@@ -53,9 +53,53 @@ const SignupForm = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const [passwordValidation, setPasswordValidation] = useState({
+    hasMinLength: false,
+    hasUpperCase: false,
+    hasLowerCase: false,
+    hasNumber: false,
+    hasSpecialChar: false,
+  });
   
   const { signup } = useAuth();
   const navigate = useNavigate();
+
+  // Password validation function
+  const validatePassword = (password) => {
+    const validation = {
+      hasMinLength: password.length >= 8,
+      hasUpperCase: /[A-Z]/.test(password),
+      hasLowerCase: /[a-z]/.test(password),
+      hasNumber: /\d/.test(password),
+      hasSpecialChar: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+    };
+    
+    setPasswordValidation(validation);
+    
+    const isValid = Object.values(validation).every(Boolean);
+    return isValid;
+  };
+
+  // Get password requirements text
+  const getPasswordRequirementsText = () => {
+    if (!formData.password) return 'Password requirements:';
+    
+    const requirements = [
+      { key: 'hasMinLength', text: 'At least 8 characters', valid: passwordValidation.hasMinLength },
+      { key: 'hasUpperCase', text: 'One uppercase letter (A-Z)', valid: passwordValidation.hasUpperCase },
+      { key: 'hasLowerCase', text: 'One lowercase letter (a-z)', valid: passwordValidation.hasLowerCase },
+      { key: 'hasNumber', text: 'One number (0-9)', valid: passwordValidation.hasNumber },
+      { key: 'hasSpecialChar', text: 'One special character (!@#$%^&*)', valid: passwordValidation.hasSpecialChar },
+    ];
+    
+    const failedRequirements = requirements.filter(req => !req.valid);
+    
+    if (failedRequirements.length === 0) {
+      return 'Password meets all requirements ✓';
+    }
+    
+    return `Missing: ${failedRequirements.map(req => req.text).join(', ')}`;
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -63,6 +107,11 @@ const SignupForm = () => {
       ...prev,
       [name]: value
     }));
+    
+    // Validate password in real-time
+    if (name === 'password') {
+      validatePassword(value);
+    }
     
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
@@ -75,6 +124,38 @@ const SignupForm = () => {
     setIsLoading(true);
     setErrors({});
     setGeneralError('');
+
+    // Client-side validation
+    const validationErrors = {};
+    
+    // Name validation
+    if (!formData.name.trim()) {
+      validationErrors.name = 'Name is required';
+    } else if (formData.name.trim().length < 2) {
+      validationErrors.name = 'Name must be at least 2 characters';
+    }
+    
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!formData.email.trim()) {
+      validationErrors.email = 'Email is required';
+    } else if (!emailRegex.test(formData.email)) {
+      validationErrors.email = 'Please enter a valid email address';
+    }
+    
+    // Password validation
+    if (!formData.password) {
+      validationErrors.password = 'Password is required';
+    } else if (!validatePassword(formData.password)) {
+      validationErrors.password = 'Password does not meet the required format';
+    }
+    
+    // If there are validation errors, display them and stop
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      setIsLoading(false);
+      return;
+    }
 
     try {
       await signup(formData.name, formData.email, formData.password, 'buyer');
@@ -203,7 +284,7 @@ const SignupForm = () => {
                     value={formData.name}
                     onChange={handleChange}
                     error={!!errors.name}
-                    helperText={errors.name}
+                    helperText={errors.name || 'Enter your full name (minimum 2 characters)'}
                     sx={formFieldStyles.textField}
                     InputProps={{
                       startAdornment: (
@@ -222,7 +303,7 @@ const SignupForm = () => {
                     value={formData.email}
                     onChange={handleChange}
                     error={!!errors.email}
-                    helperText={errors.email}
+                    helperText={errors.email || 'Enter a valid email address'}
                     sx={formFieldStyles.textField}
                     InputProps={{
                       startAdornment: (
@@ -240,8 +321,8 @@ const SignupForm = () => {
                     type={showPassword ? 'text' : 'password'}
                     value={formData.password}
                     onChange={handleChange}
-                    error={!!errors.password}
-                    helperText={errors.password || 'Password must be at least 6 characters'}
+                    error={!!errors.password || (formData.password && !Object.values(passwordValidation).every(Boolean))}
+                    helperText={errors.password || getPasswordRequirementsText()}
                     sx={formFieldStyles.textField}
                     InputProps={{
                       startAdornment: (
@@ -267,7 +348,13 @@ const SignupForm = () => {
                     fullWidth
                     variant="contained"
                     size="large"
-                    disabled={isLoading}
+                    disabled={
+                      isLoading || 
+                      !formData.name.trim() || 
+                      !formData.email.trim() || 
+                      !formData.password || 
+                      !Object.values(passwordValidation).every(Boolean)
+                    }
                     sx={formButtonStyles.primary}
                   >
                     {isLoading ? 'Creating Account...' : 'Sign Up'}
