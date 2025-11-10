@@ -19,7 +19,9 @@ import {
   CircularProgress,
   TextField,
   Divider,
-  Stack
+  Stack,
+  MenuItem,
+  Autocomplete
 } from '@mui/material';
 import { 
   Add, 
@@ -38,6 +40,7 @@ import {
   createSchedule,
   getSchedulesForTrain 
 } from '../services/apiClient';
+import { stationOptions } from '../utils/stationUtils';
 import PageHeader from '../components/common/PageHeader';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import LoadingSpinner from '../components/common/LoadingSpinner';
@@ -663,23 +666,83 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
           />
         </Grid>
         <Grid item xs={12} md={6}>
-          <TextField
-            fullWidth
-            label="Start Station Code"
-            name="startStationCode"
-            value={formData.startStationCode}
-            onChange={handleChange}
-            required
+          <Autocomplete
+            options={stationOptions}
+            getOptionLabel={(option) => option.label}
+            value={stationOptions.find(option => option.value === formData.startStationCode) || null}
+            onChange={(event, newValue) => {
+              setFormData(prev => ({ ...prev, startStationCode: newValue?.value || '' }));
+            }}              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Start Station"
+                  required
+                  helperText="Select departure station"
+                />
+              )}
+              isOptionEqualToValue={(option, value) => option.value === value.value}
+              sx={{
+                minWidth: '300px',
+                '& .MuiAutocomplete-popper': {
+                  width: '600px !important'
+                },
+                '& .MuiInputBase-root': {
+                  minWidth: '300px'
+                }
+              }}
+            ListboxProps={{
+              style: {
+                maxHeight: '300px',
+                fontSize: '14px'
+              },
+              sx: {
+                '& .MuiAutocomplete-option': {
+                  whiteSpace: 'nowrap',
+                  overflow: 'visible',
+                  textOverflow: 'unset'
+                }
+              }
+            }}
           />
         </Grid>
         <Grid item xs={12} md={6}>
-          <TextField
-            fullWidth
-            label="End Station Code"
-            name="endStationCode"
-            value={formData.endStationCode}
-            onChange={handleChange}
-            required
+          <Autocomplete
+            options={stationOptions}
+            getOptionLabel={(option) => option.label}
+            value={stationOptions.find(option => option.value === formData.endStationCode) || null}
+            onChange={(event, newValue) => {
+              setFormData(prev => ({ ...prev, endStationCode: newValue?.value || '' }));
+            }}              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="End Station"
+                  required
+                  helperText="Select destination station"
+                />
+              )}
+              isOptionEqualToValue={(option, value) => option.value === value.value}
+              sx={{
+                minWidth: '300px',
+                '& .MuiAutocomplete-popper': {
+                  width: '600px !important'
+                },
+                '& .MuiInputBase-root': {
+                  minWidth: '300px'
+                }
+              }}
+            ListboxProps={{
+              style: {
+                maxHeight: '300px',
+                fontSize: '14px'
+              },
+              sx: {
+                '& .MuiAutocomplete-option': {
+                  whiteSpace: 'nowrap',
+                  overflow: 'visible',
+                  textOverflow: 'unset'
+                }
+              }
+            }}
           />
         </Grid>
       </Grid>
@@ -732,18 +795,56 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
                   )}
                 </Box>
                 <Grid container spacing={2}>
-                  <Grid item xs={12} md={3}>
-                    <TextField
-                      fullWidth
-                      label="Station Code"
-                      name="code"
-                      value={stop.code}
-                      onChange={(e) => handleStopChange(index, e)}
-                      required
+                  <Grid item xs={12} md={4}>
+                    <Autocomplete
+                      options={stationOptions}
+                      getOptionLabel={(option) => option.label}
+                      value={stationOptions.find(option => option.value === stop.code) || null}
+                      onChange={(event, newValue) => {
+                        const syntheticEvent = {
+                          target: {
+                            name: 'code',
+                            value: newValue?.value || ''
+                          }
+                        };
+                        handleStopChange(index, syntheticEvent);
+                      }}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          label="Station Code"
+                          required
+                          size="small"
+                          helperText="Select station"
+                        />
+                      )}
+                      isOptionEqualToValue={(option, value) => option.value === value.value}
                       size="small"
+                      sx={{
+                        minWidth: '280px',
+                        '& .MuiAutocomplete-popper': {
+                          width: '600px !important'
+                        },
+                        '& .MuiInputBase-root': {
+                          minWidth: '280px'
+                        }
+                      }}
+                      ListboxProps={{
+                        style: {
+                          maxHeight: '250px',
+                          fontSize: '13px'
+                        },
+                        sx: {
+                          '& .MuiAutocomplete-option': {
+                            whiteSpace: 'nowrap',
+                            overflow: 'visible',
+                            textOverflow: 'unset'
+                          }
+                        }
+                      }}
                     />
                   </Grid>
-                  <Grid item xs={12} md={3}>
+                  <Grid item xs={12} md={2.5}>
                     <Time24HourInput
                       label="Arrival Time"
                       name="arrivalTime"
@@ -760,7 +861,7 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
                       }}
                     />
                   </Grid>
-                  <Grid item xs={12} md={3}>
+                  <Grid item xs={12} md={2.5}>
                     <Time24HourInput
                       label="Departure Time"
                       name="departureTime"
@@ -830,13 +931,26 @@ const TrainFormComponent = ({ editingTrain, onSave, onClose }) => {
               <Grid item xs={12} md={4}>
                 <TextField
                   fullWidth
+                  select
                   label="Coach Type"
                   name="type"
                   value={coach.type}
                   onChange={(e) => handleCoachChange(index, e)}
                   required
                   size="small"
-                />
+                  helperText="Select Indian Railways coach type"
+                >
+                  <MenuItem value="1A">1A - First AC</MenuItem>
+                  <MenuItem value="2A">2A - Second AC</MenuItem>
+                  <MenuItem value="3A">3A - Third AC</MenuItem>
+                  <MenuItem value="CC">CC - AC Chair Car</MenuItem>
+                  <MenuItem value="EC">EC - Executive Chair Car</MenuItem>
+                  <MenuItem value="SL">SL - Sleeper</MenuItem>
+                  <MenuItem value="2S">2S - Second Sitting</MenuItem>
+                  <MenuItem value="GN">GN - General</MenuItem>
+                  <MenuItem value="FC">FC - First Class</MenuItem>
+                  <MenuItem value="3E">3E - Third AC Economy</MenuItem>
+                </TextField>
               </Grid>
               <Grid item xs={12} md={4}>
                 <TextField

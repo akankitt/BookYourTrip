@@ -107,7 +107,14 @@ exports.findJourneys = async (req, res) => {
             
             // Apply filters from the old code
             if (acOnly === 'true') {
-                journeyCoaches = journeyCoaches.filter(c => c.type.toLowerCase().includes('ac'));
+                journeyCoaches = journeyCoaches.filter(c => {
+                    const type = c.type.toUpperCase();
+                    // Indian Railways AC coach types:
+                    // 1A = First AC, 2A = Second AC, 3A = Third AC
+                    // CC = AC Chair Car, EC = Executive Chair Car
+                    return ['1A', '2A', '3A', 'CC', 'EC'].includes(type) || 
+                           c.type.toLowerCase().includes('ac');
+                });
             }
             if (availableOnly === 'true') {
                 journeyCoaches = journeyCoaches.filter(c => c.seatsLeft > 0);
