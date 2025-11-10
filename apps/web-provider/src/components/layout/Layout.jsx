@@ -27,7 +27,7 @@ const Layout = ({ children }) => {
         sx={{
           flexGrow: 1,
           width: { md: `calc(100% - ${drawerWidth}px)` },
-          minHeight: '100vh',
+          overflow: 'auto',
         }}
       >
         <Toolbar />
