@@ -5,8 +5,162 @@ import { BookingModal } from '../bookings/BookingModal';
 import { Toast } from './SuccessToast';
 import './TrainSearch.css';
 
+const stationCodeMapping = {
+    // Major Hubs
+    "delhi": "NDLS",
+    "new delhi": "NDLS",
+    "kolkata": "HWH",
+    "howrah": "HWH",
+    "mumbai": "CSTM",
+    "mumbai cst": "CSTM",
+    "chhatrapati shivaji terminus": "CSTM",
+    "mumbai central": "BCT",
+    "chennai": "MAS",
+    "chennai central": "MAS",
+    "bangalore": "SBC",
+    "bengaluru": "SBC",
+    "krantivira sangolli rayanna": "SBC",
+    "hyderabad": "SC",
+    "secunderabad": "SC",
+
+    // Tier 1 & 2 Cities
+    "pune": "PUNE",
+    "ahmedabad": "ADI",
+    "jaipur": "JP",
+    "lucknow": "LKO",
+    "kanpur": "CNB",
+    "nagpur": "NGP",
+    "bhopal": "BPL",
+    "patna": "PNBE",
+    "agra": "AGC",
+    "varanasi": "BSB",
+    "surat": "ST",
+    "vadodara": "BRC",
+    "indore": "INDB",
+    "ludhiana": "LDH",
+    "amritsar": "ASR",
+    "visakhapatnam": "VSKP",
+    "vijayawada": "BZA",
+    "coimbatore": "CBE",
+    "madurai": "MDU",
+    "thiruvananthapuram": "TVC",
+    "trivandrum": "TVC",
+    "kochi": "ERS",
+    "ernakulam": "ERS",
+    "guwahati": "GHY",
+    "bhubaneswar": "BBS",
+    "ranchi": "RNC",
+    "jamshedpur": "TATA",
+    "tatanagar": "TATA",
+    "dhanbad": "DHN",
+    "raipur": "R",
+    "bilaspur": "BSP",
+    "jabalpur": "JBP",
+    "gwalior": "GWL",
+    "jodhpur": "JU",
+    "udaipur": "UDZ",
+    "ajmer": "AII",
+    "kota": "KOTA",
+    "chandigarh": "CDG",
+    "dehradun": "DDN",
+    "haridwar": "HW",
+    "allahabad": "PRYJ",
+    "prayagraj": "PRYJ",
+    "gorakhpur": "GKP",
+    "meerut": "MTC",
+    "ghaziabad": "GZB",
+    "nasik": "NK",
+    "aurangabad": "AWB",
+    "solapur": "SUR",
+    "hubli": "UBL",
+    "mysore": "MYS",
+    "mysuru": "MYS",
+    "mangaluru": "MAQ",
+    "mangalore": "MAQ",
+    "calicut": "CLT",
+    "kozhikode": "CLT",
+    "salem": "SA",
+    "tiruchirappalli": "TPJ",
+    "trichy": "TPJ",
+    "bikaner": "BKN",
+    "jaisalmer": "JSM",
+    "shimla": "SML",
+    "jammu": "JAT",
+    "srinagar": "SINA",
+    
+    // Important Junctions & Towns
+    "itarsi": "ET",
+    "jhansi": "JHS",
+    "katni": "KTE",
+    "mughalsarai": "DDU",
+    "pandit deen dayal upadhyaya": "DDU",
+    "kharagpur": "KGP",
+    "asansol": "ASN",
+    "gaya": "GAYA",
+    "barauni": "BJU",
+    "samastipur": "SPJ",
+    "hajipur": "HJP",
+    "sonpur": "SEE",
+    "tundla": "TDL",
+    "mathura": "MTJ",
+    "aligarh": "ALJN",
+    "bareilly": "BE",
+    "moradabad": "MB",
+    "saharanpur": "SRE",
+    "ambala": "UMB",
+    "panipat": "PNP",
+    "rohtak": "ROK",
+    "bhatinda": "BTI",
+    "firozpur": "FZR",
+    "pathankot": "PTK",
+    "anand vihar": "ANVT",
+    "delhi sarai rohilla": "DEE",
+    "hazrat nizamuddin": "NZM",
+    "lokmanya tilak terminus": "LTT",
+    "bandra terminus": "BDTS",
+    "dadar": "DR",
+    "kalyan": "KYN",
+    "panvel": "PNVL",
+    "vasai road": "BSR",
+    "igalpuri": "IGP",
+    "manmad": "MMR",
+    "bhusaval": "BSL",
+    "khandwa": "KNW",
+    "akola": "AK",
+    "wardha": "WR",
+    "gondia": "G",
+    "durg": "DURG",
+    "cuttack": "CTC",
+    "puri": "PURI",
+    "sambalpur": "SBP",
+    "kazipet": "KZJ",
+    "warangal": "WL",
+    "guntur": "GNT",
+    "nellore": "NLR",
+    "renigunta": "RU",
+    "tirupati": "TPTY",
+    "katpadi": "KPD",
+    "vellore": "KPD",
+    "jolarpettai": "JTJ",
+    "erode": "ED",
+    "palakkad": "PGT",
+    "thrissur": "TCR",
+    "kollam": "QLN",
+    "kanyakumari": "CAPE",
+};
+
 export const TrainSearch = () => {
   const navigate = useNavigate();
+  
+  // Create sorted station options for dropdown
+  const stationOptions = Object.keys(stationCodeMapping)
+    .sort()
+    .map(cityName => ({
+      label: `${cityName.toUpperCase()} (${stationCodeMapping[cityName]})`,
+      value: stationCodeMapping[cityName],
+      cityName: cityName
+    }));
+
   // State for search form inputs
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -44,8 +198,8 @@ export const TrainSearch = () => {
 
     try {
       const searchParams = {
-        from: from.trim().toUpperCase(),
-        to: to.trim().toUpperCase(),
+        from: from,
+        to: to,
         date,
         dateRange,
         acOnly: acOnly ? 'true' : undefined,
@@ -91,6 +245,18 @@ export const TrainSearch = () => {
     }, 2000);
   };
 
+  // Function to swap From and To stations
+  const handleSwapStations = () => {
+    const temp = from;
+    setFrom(to);
+    setTo(temp);
+  };
+
+  // Function to check if all required fields are filled
+  const isFormComplete = () => {
+    return from !== '' && to !== '' && date !== '';
+  };
+
   return (
     <div className="train-search-container">
       {/* Conditionally render the toast notification */}
@@ -107,23 +273,46 @@ export const TrainSearch = () => {
         <div className="main-search-inputs">
           <div className="form-group">
             <label>From</label>
-            <input
-              type="text"
+            <select
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              placeholder="Station Code (e.g., CNB)"
               required
-            />
+            >
+              <option value="">Select departure city</option>
+              {stationOptions.map((station) => (
+                <option key={station.value} value={station.value}>
+                  {station.label}
+                </option>
+              ))}
+            </select>
           </div>
+          
+          <div className="swap-button-container">
+            <button 
+              type="button" 
+              onClick={handleSwapStations} 
+              className="swap-button"
+              title="Swap departure and destination cities"
+              disabled={!from && !to}
+            >
+              ⇄
+            </button>
+          </div>
+          
           <div className="form-group">
             <label>To</label>
-            <input
-              type="text"
+            <select
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              placeholder="Station Code (e.g., NDLS)"
               required
-            />
+            >
+              <option value="">Select destination city</option>
+              {stationOptions.map((station) => (
+                <option key={station.value} value={station.value}>
+                  {station.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="form-group">
             <label>Date</label>
@@ -190,7 +379,11 @@ export const TrainSearch = () => {
           </div>
         )}
         
-        <button type="submit" className="main-search-button" disabled={isLoading}>
+        <button 
+          type="submit" 
+          className={`main-search-button ${isFormComplete() ? 'form-complete' : ''}`} 
+          disabled={isLoading}
+        >
           {isLoading ? 'Searching...' : 'Search'}
         </button>
       </form>
