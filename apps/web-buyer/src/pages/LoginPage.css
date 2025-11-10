@@ -3,9 +3,9 @@
   min-height: 100vh;
   background: var(--gradient-primary);
   position: relative;
-  overflow: auto;
+  overflow-y: auto !important;
   display: flex;
-  align-items: center;
+  align-items: flex-start; /* Changed from center to flex-start */
   padding: 2rem 0;
 }
 
@@ -55,8 +55,9 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4rem;
-  align-items: center;
-  min-height: 70vh;
+  align-items: start; /* Changed from center to start */
+  min-height: auto; /* Changed from 70vh to auto */
+  margin: auto 0; /* Center vertically when content is small */
 }
 
 .brand-section {

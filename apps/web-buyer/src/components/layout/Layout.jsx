@@ -15,33 +15,35 @@ export const Layout = () => {
   };
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
+    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default', flexDirection: 'column' }}>
       <Header onDrawerToggle={handleDrawerToggle} />
       
-      <Sidebar 
-        mobileOpen={mobileOpen} 
-        onDrawerToggle={handleDrawerToggle} 
-      />
+      <Box sx={{ display: 'flex', flex: 1 }}>
+        <Sidebar 
+          mobileOpen={mobileOpen} 
+          onDrawerToggle={handleDrawerToggle} 
+        />
 
-      <Box
-        component="main"
-        sx={{
-          flexGrow: 1,
-          width: { md: `calc(100% - ${drawerWidth}px)` },
-          minHeight: '100vh',
-        }}
-      >
-        <Toolbar />
-        
-        <Container 
-          maxWidth="xl" 
-          sx={{ 
-            py: 3,
-            px: { xs: 2, sm: 3 },
+        <Box
+          component="main"
+          sx={{
+            flexGrow: 1,
+            width: { md: `calc(100% - ${drawerWidth}px)` },
+            overflow: 'auto',
           }}
         >
-          <Outlet />
-        </Container>
+          <Toolbar />
+          
+          <Container 
+            maxWidth="xl" 
+            sx={{ 
+              py: 3,
+              px: { xs: 2, sm: 3 },
+            }}
+          >
+            <Outlet />
+          </Container>
+        </Box>
       </Box>
     </Box>
   );

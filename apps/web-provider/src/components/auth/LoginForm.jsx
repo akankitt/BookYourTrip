@@ -98,8 +98,8 @@ const LoginForm = () => {
       <Box sx={decorativeShapeStyles.circle} />
       <Box sx={decorativeShapeStyles.square} />
 
-      <Container maxWidth="xl" sx={{ width: '100%', height: '100vh', px: { xs: 2, sm: 3 } }}>
-        <Grid container sx={{ minHeight: '100vh', alignItems: 'center' }}>
+      <Container maxWidth="xl" sx={{ width: '100%', minHeight: '100vh', px: { xs: 2, sm: 3 }, py: 4 }}>
+        <Grid container sx={{ minHeight: 'auto', alignItems: 'flex-start' }}>
           {/* Left Side - Marketing Content */}
           <Grid 
             item 

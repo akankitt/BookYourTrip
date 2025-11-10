@@ -3,10 +3,10 @@ export const authContainerStyles = {
   minHeight: '100vh',
   background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
   position: 'relative',
-  overflow: 'hidden',
+  overflow: 'auto !important',
   display: 'flex',
-  alignItems: 'center',
-  py: { xs: 3, md: 0 },
+  alignItems: 'flex-start',
+  py: { xs: 3, md: 4 },
 };
 
 export const decorativeShapeStyles = {
@@ -38,8 +38,8 @@ export const decorativeShapeStyles = {
 export const authGridStyles = {
   container: {
     spacing: 0,
-    minHeight: '100vh',
-    alignItems: 'center',
+    minHeight: 'auto',
+    alignItems: 'flex-start',
     justifyContent: 'center',
   },
   leftColumn: {
@@ -51,7 +51,7 @@ export const authGridStyles = {
     px: { xs: 4, md: 6, lg: 8 },
     py: { xs: 4, md: 6 },
     color: 'white',
-    minHeight: { xs: '50vh', md: '100vh' },
+    minHeight: 'auto',
   },
   rightColumn: {
     display: 'flex',
@@ -60,7 +60,7 @@ export const authGridStyles = {
     px: { xs: 3, md: 4, lg: 6 },
     py: { xs: 4, md: 6 },
     position: 'relative',
-    minHeight: { xs: '50vh', md: '100vh' },
+    minHeight: 'auto',
   },
 };
 
