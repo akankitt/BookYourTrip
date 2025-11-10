@@ -1,0 +1,78 @@
+{
+  "lenses": {
+    "0": {
+      "order": 0,
+      "parts": {
+        "0": {
+          "position": {"x": 0, "y": 0, "colSpan": 6, "rowSpan": 4},
+          "metadata": {
+            "inputs": [
+              {
+                "name": "options",
+                "isOptional": true
+              },
+              {
+                "name": "sharedTimeRange",
+                "isOptional": true
+              }
+            ],
+            "type": "Extension/HubsExtension/PartType/MonitorChartPart",
+            "settings": {
+              "content": {
+                "options": {
+                  "chart": {
+                    "metrics": [
+                      {
+                        "resourceMetadata": {
+                          "id": "/subscriptions/82451ea8-e4e5-4b99-8618-d7712d50cc65/resourceGroups/mern-micro-rg/providers/Microsoft.App/containerApps/api-gateway"
+                        },
+                        "name": "Requests",
+                        "aggregationType": 1,
+                        "namespace": "microsoft.app/containerapps",
+                        "metricVisualization": {
+                          "displayName": "Requests"
+                        }
+                      }
+                    ],
+                    "title": "API Gateway - Request Count",
+                    "titleKind": 1,
+                    "visualization": {
+                      "chartType": 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "1": {
+          "position": {"x": 6, "y": 0, "colSpan": 6, "rowSpan": 4},
+          "metadata": {
+            "inputs": [],
+            "type": "Extension/HubsExtension/PartType/MarkdownPart",
+            "settings": {
+              "content": {
+                "settings": {
+                  "content": "# MERN Microservices Dashboard\n\n## Services Status\n- **API Gateway**: External\n- **Frontend**: web-buyer, web-provider\n- **Backend Services**: 8 internal services\n- **External APIs**: MongoDB Atlas, RabbitMQ, Stripe\n\n## Quick Links\n- [Application Insights](https://portal.azure.com/#@/resource/subscriptions/82451ea8-e4e5-4b99-8618-d7712d50cc65/resourceGroups/mern-micro-rg/providers/microsoft.insights/components/mern-micro-insights)\n- [Cost Management](https://portal.azure.com/#view/Microsoft_Azure_CostManagement/Menu/~/costanalysis)"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "metadata": {
+    "model": {
+      "timeRange": {
+        "value": {
+          "relative": {
+            "duration": 24,
+            "timeUnit": 1
+          }
+        },
+        "type": "MsPortalFx.Composition.Configuration.ValueTypes.TimeRange"
+      }
+    }
+  }
+}

@@ -208,6 +208,23 @@ const processSeatReleaseJob = async (msg, channel) => {
         return;
     }
 
+    // 🔒 IDEMPOTENCY CHECK: Prevent duplicate seat releases when multiple replicas exist
+    if (ObjectId.isValid(bookingId)) {
+        const booking = await Booking.findById(bookingId);
+        
+        // Check if seats were already released
+        if (booking && (booking.status === 'FAILED_SEAT_RELEASED' || booking.status === 'CANCELLED_SEAT_RELEASED')) {
+            console.log(`${logPrefix} ⏭️  Booking ${bookingId} already has status ${booking.status}. Seats already released. Skipping to prevent duplicate release.`);
+            channel.ack(msg);
+            return;
+        }
+        
+        // If booking doesn't exist, it might have been deleted - check if we should skip
+        if (!booking) {
+            console.warn(`${logPrefix} ⚠️  Booking ${bookingId} not found. May have been already processed. Attempting seat release anyway...`);
+        }
+    }
+
     const session = await mongoose.startSession();
     try {
         session.startTransaction();
@@ -222,15 +239,32 @@ const processSeatReleaseJob = async (msg, channel) => {
 
         if (!updateResult?.matchedCount || !updateResult?.modifiedCount) {
             console.warn(`${logPrefix} ⚠ Schedule update failed for booking ${bookingId}. The schedule may have been modified or deleted. Matched: ${updateResult?.matchedCount}, Modified: ${updateResult?.modifiedCount}`);
+        } else {
+            console.log(`${logPrefix} ✓ Successfully incremented seats for schedule ${scheduleId}`);
         }
 
-        // If this is a cancellation, update booking status to reflect seat release completion
+        // 🔒 Update booking status atomically to mark seats as released
         if (reason === 'CANCELLATION' && ObjectId.isValid(bookingId)) {
-            const booking = await Booking.findById(bookingId).session(session);
-            if (booking && booking.status === 'CANCELLED') {
-                booking.status = 'CANCELLED_SEAT_RELEASED';
-                await booking.save({ session });
+            // Use findOneAndUpdate with status check to ensure atomic update
+            const updatedBooking = await Booking.findOneAndUpdate(
+                { _id: bookingId, status: 'CANCELLED' },
+                { $set: { status: 'CANCELLED_SEAT_RELEASED' } },
+                { session, new: true }
+            );
+            if (updatedBooking) {
                 console.log(`${logPrefix} ✓ Updated booking ${bookingId} status to CANCELLED_SEAT_RELEASED.`);
+            } else {
+                console.log(`${logPrefix} ⚠️  Booking ${bookingId} was not in CANCELLED status, skip status update.`);
+            }
+        } else if (ObjectId.isValid(bookingId)) {
+            // For expiration/failure, mark as FAILED_SEAT_RELEASED
+            const updatedBooking = await Booking.findOneAndUpdate(
+                { _id: bookingId, status: { $in: ['RESERVED', 'FAILED'] } },
+                { $set: { status: 'FAILED_SEAT_RELEASED' } },
+                { session, new: true }
+            );
+            if (updatedBooking) {
+                console.log(`${logPrefix} ✓ Updated booking ${bookingId} status to FAILED_SEAT_RELEASED.`);
             }
         }
 
