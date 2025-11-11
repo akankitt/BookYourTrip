@@ -5,5 +5,12 @@ dist/
 *.log
 node_modules
 inventory.txt
+
+# Coverage reports
+coverage/
+**/coverage/
+*.lcov
+.nyc_output/
+
 # macOS
 .DS_Store
