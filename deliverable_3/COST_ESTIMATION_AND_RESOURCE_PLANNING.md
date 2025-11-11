@@ -2,10 +2,20 @@
 ## Railway Booking System (RailConnect)
 ### MERN Microservices Architecture on Azure
 
+**Project:** CS455 Software Engineering - Railway Ticket Booking Platform  
+**Course:** CS455 - Software Engineering  
+**Group:** 1  
 **Document Version:** 1.0  
 **Date:** November 10, 2025  
-**Project:** CS455 Software Engineering - Railway Ticket Booking Platform  
 **Deployment Region:** Central India (Azure)
+
+**Submitted by:**
+- Devansh Bansal - 220341
+- Divit Shah - 220995
+- Ruthvik Tunuguntla - 220924
+- Shaurya Sharma - 221007
+- Ankit Kaushik - 220158
+- Shashwat - 221005
 
 ---
 

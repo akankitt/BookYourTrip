@@ -1,10 +1,20 @@
 # Test Report
-## CS455 Railway Booking System - Backend Services
+## CS455 Railway Booking System
 
 **Project:** IRCTC Railway Booking System  
+**Course:** CS455 - Software Engineering  
+**Group:** 1  
 **Report Date:** November 11, 2025  
 **Testing Framework:** Jest  
 **Test Environment:** Development/CI
+
+**Submitted by:**
+- Devansh Bansal - 220341
+- Divit Shah - 220995
+- Ruthvik Tunuguntla - 220924
+- Shaurya Sharma - 221007
+- Ankit Kaushik - 220158
+- Shashwat - 221005
 
 ---
 
@@ -1313,13 +1323,6 @@ cd tests && npm run test:system:booking
 - Troubleshooting guides available
 - Architecture diagrams for complex flows
 
-### 6.3 Continuous Testing
-
-**CI/CD Integration:**
-- Tests run on every commit
-- Coverage thresholds enforced (80%)
-- Automated test reports generated
-- Failed tests block deployment
 
 ---
 
@@ -1394,7 +1397,7 @@ Industry-standard approach focusing on business logic
 Fast test execution (<5 seconds per app)  
 Comprehensive mocking of external dependencies  
 
-### Test Confidence Level: **VERY HIGH** ✅
+### Test Confidence Level: **VERY HIGH** 
 
 The addition of comprehensive E2E tests that validate async operations with real external APIs (Stripe, RabbitMQ) significantly increases confidence in production deployment. The test suite covers not just individual components but complete workflows with real-world timing and dependencies.
 
@@ -1407,5 +1410,4 @@ The test suite provides strong confidence in the system's functionality, reliabi
 ---
 
 **Report Prepared By:** Automated Test Suite  
-**Review Date:** November 11, 2025  
-**Next Review:** Post-deployment validation
+
