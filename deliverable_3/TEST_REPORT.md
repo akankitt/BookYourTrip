@@ -59,15 +59,15 @@ Backend unit tests validate server-side components (controllers, services, route
 
 | Service | Test Files | Test Cases | Coverage (Lines) | Status |
 |---------|------------|------------|------------------|---------|
-| **Booking** | 4 | 45+ | 75.57% | ✅ Pass |
-| **Auth** | 4 | 24+ | 89.89% | ✅ Pass |
-| **User** | 4 | 20+ | 93.42% | ✅ Pass |
-| **Provider** | 6 | 35+ | 73.91% | ✅ Pass |
-| **Search** | 3 | 15+ | 93.51% | ✅ Pass |
-| **Pricing** | 1 | 8+ | 100.00% | ✅ Pass |
-| **Agent** | 1 | 5+ | 100.00% | ✅ Pass |
+| **Booking** | 4 | 45+ | 75.57% | Pass |
+| **Auth** | 4 | 24+ | 89.89% | Pass |
+| **User** | 4 | 20+ | 93.42% | Pass |
+| **Provider** | 6 | 35+ | 73.91% | Pass |
+| **Search** | 3 | 15+ | 93.51% | Pass |
+| **Pricing** | 1 | 8+ | 100.00% | Pass |
+| **Agent** | 1 | 5+ | 100.00% | Pass |
 | **Payment** | - | N/A | N/A | ⚠️ See Note* |
-| **Total** | **23** | **152+** | **89.47% avg** | **✅ Pass** |
+| **Total** | **23** | **152+** | **89.47% avg** | **Pass** |
 
 **Note:** *Payment service unit tests are not included as this service acts as a thin wrapper around Stripe API. The service primarily delegates payment processing, refunds, and payment intent management to Stripe's SDK without custom business logic. Integration tests provide adequate coverage for Stripe API interactions (31 tests including concurrency scenarios).*
 
@@ -99,13 +99,13 @@ Backend unit tests validate server-side components (controllers, services, route
   - Forbidden access prevention
 
 **Key Test Scenarios:**
-- ✅ Creating bookings with PENDING status
-- ✅ Seat availability validation (409 on insufficient seats)
-- ✅ Payment intent creation for RESERVED bookings
-- ✅ Duplicate payment intent prevention
-- ✅ User authorization (403 for unauthorized access)
-- ✅ Queue failure handling (503 on publish failure)
-- ✅ Cancellation with refund calculation
+- Creating bookings with PENDING status
+- Seat availability validation (409 on insufficient seats)
+- Payment intent creation for RESERVED bookings
+- Duplicate payment intent prevention
+- User authorization (403 for unauthorized access)
+- Queue failure handling (503 on publish failure)
+- Cancellation with refund calculation
 
 #### 1.2.2 Auth Service
 **Location:** `services/auth/`
@@ -126,14 +126,14 @@ Backend unit tests validate server-side components (controllers, services, route
   - User info extraction from headers
 
 **Key Test Scenarios:**
-- ✅ Successful user registration (201)
-- ✅ Duplicate email prevention (409)
-- ✅ Password hashing (bcrypt)
-- ✅ Login with valid credentials
-- ✅ Invalid password/email rejection (401)
-- ✅ JWT access and refresh token generation
-- ✅ Token refresh with valid refresh token
-- ✅ Logout with token invalidation
+- Successful user registration (201)
+- Duplicate email prevention (409)
+- Password hashing (bcrypt)
+- Login with valid credentials
+- Invalid password/email rejection (401)
+- JWT access and refresh token generation
+- Token refresh with valid refresh token
+- Logout with token invalidation
 
 #### 1.2.3 User Service
 **Location:** `services/user/`
@@ -151,13 +151,13 @@ Backend unit tests validate server-side components (controllers, services, route
   - Internal API authentication
 
 **Key Test Scenarios:**
-- ✅ Get user profile with authentication
-- ✅ Update profile name
-- ✅ Change email with password verification
-- ✅ Change password with current password check
-- ✅ Prevent password rehashing on other updates
-- ✅ Validation for missing/invalid inputs
-- ✅ Atomic database updates
+- Get user profile with authentication
+- Update profile name
+- Change email with password verification
+- Change password with current password check
+- Prevent password rehashing on other updates
+- Validation for missing/invalid inputs
+- Atomic database updates
 
 #### 1.2.4 Provider Service
 **Location:** `services/provider/`
@@ -181,16 +181,16 @@ Backend unit tests validate server-side components (controllers, services, route
   - Internal API secret validation
 
 **Key Test Scenarios:**
-- ✅ Create train with proper stop structure
-- ✅ Validate first stop (no arrival), last stop (no departure)
-- ✅ Intermediate stop validation (arrival < departure)
-- ✅ Station code validation against database
-- ✅ Train number uniqueness (5-digit numeric)
-- ✅ Update train with ownership check
-- ✅ Delete train with cascade schedule removal
-- ✅ Schedule creation with seat inventory
-- ✅ Multiple schedule legs for multi-stop trains
-- ✅ Duplicate schedule prevention (same train, same date)
+- Create train with proper stop structure
+- Validate first stop (no arrival), last stop (no departure)
+- Intermediate stop validation (arrival < departure)
+- Station code validation against database
+- Train number uniqueness (5-digit numeric)
+- Update train with ownership check
+- Delete train with cascade schedule removal
+- Schedule creation with seat inventory
+- Multiple schedule legs for multi-stop trains
+- Duplicate schedule prevention (same train, same date)
 
 #### 1.2.5 Search Service
 **Location:** `services/search/`
@@ -208,14 +208,14 @@ Backend unit tests validate server-side components (controllers, services, route
   - Internal API authentication
 
 **Key Test Scenarios:**
-- ✅ Search trains by route and date
-- ✅ Filter by AC-only coaches
-- ✅ Filter by minimum seat availability
-- ✅ Sort by departure, arrival, duration
-- ✅ Combined filters application
-- ✅ Case-insensitive station codes
-- ✅ Missing parameter validation
-- ✅ Empty results handling
+- Search trains by route and date
+- Filter by AC-only coaches
+- Filter by minimum seat availability
+- Sort by departure, arrival, duration
+- Combined filters application
+- Case-insensitive station codes
+- Missing parameter validation
+- Empty results handling
 
 #### 1.2.6 Pricing Service
 **Location:** `services/pricing/`
@@ -225,14 +225,14 @@ Backend unit tests validate server-side components (controllers, services, route
   - Price breakdown generation
 
 **Key Test Scenarios:**
-- ✅ Calculate base price (no surcharges)
-- ✅ Urgency surcharges (<24h: 50%, <72h: 20%, <1 week: 10%)
-- ✅ Demand surcharges (>90%: 80%, >75%: 40%, >50%: 15%)
-- ✅ Day-of-week surcharges (Sat: 20%, Fri/Sun: 15%)
-- ✅ Combined surcharges (multiple rules)
-- ✅ Price breakdown accuracy
-- ✅ Multi-stop journey pricing
-- ✅ Input validation
+- Calculate base price (no surcharges)
+- Urgency surcharges (<24h: 50%, <72h: 20%, <1 week: 10%)
+- Demand surcharges (>90%: 80%, >75%: 40%, >50%: 15%)
+- Day-of-week surcharges (Sat: 20%, Fri/Sun: 15%)
+- Combined surcharges (multiple rules)
+- Price breakdown accuracy
+- Multi-stop journey pricing
+- Input validation
 
 #### 1.2.7 Agent Service
 **Location:** `services/agent/`
@@ -242,11 +242,11 @@ Backend unit tests validate server-side components (controllers, services, route
   - Query processing
 
 **Key Test Scenarios:**
-- ✅ Agent initialization with tools
-- ✅ Query execution with context
-- ✅ Error handling for invalid queries
-- ✅ Tool invocation validation
-- ✅ Response formatting
+- Agent initialization with tools
+- Query execution with context
+- Error handling for invalid queries
+- Tool invocation validation
+- Response formatting
 
 ### 1.3 Backend Unit Test Execution
 
@@ -272,9 +272,9 @@ Frontend unit tests validate React components, authentication context, route pro
 
 | Application | Test Files | Test Cases | Coverage (Critical) | Status |
 |-------------|------------|------------|---------------------|---------|
-| **Web-Buyer** | 4 | 32 | 100% | ✅ Pass |
-| **Web-Provider** | 3 | 22 | 100% | ✅ Pass |
-| **Total** | **7** | **54** | **100%** | **✅ Pass** |
+| **Web-Buyer** | 4 | 32 | 100% | Pass |
+| **Web-Provider** | 3 | 22 | 100% | Pass |
+| **Total** | **7** | **54** | **100%** | **Pass** |
 
 **Note:** *Coverage reported here focuses on **critical business logic components** (authentication, routing, forms, API client). UI/layout components (pages, dashboards, etc.) are intentionally not covered as they primarily consist of presentation logic. This approach aligns with industry best practices of prioritizing business logic over UI rendering tests.*
 
@@ -317,18 +317,18 @@ Frontend unit tests validate React components, authentication context, route pro
   - Error handling and response transformation
 
 **Critical Components Coverage:**
-- ✅ AuthContext: 100% (authentication business logic)
-- ✅ ProtectedRoute: 100% (route protection logic)
-- ✅ LoginForm: 99.24% (form validation and submission)
-- ✅ apiClient: 67.74% (API interaction layer)
+- AuthContext: 100% (authentication business logic)
+- ProtectedRoute: 100% (route protection logic)
+- LoginForm: 99.24% (form validation and submission)
+- apiClient: 67.74% (API interaction layer)
 
 **Key Test Scenarios:**
-- ✅ Complete authentication flow (signup → login → session check → logout)
-- ✅ Role-based access control (buyer-only validation)
-- ✅ Protected route navigation (redirect on unauthorized)
-- ✅ Form validation and error handling
-- ✅ API client error handling and retries
-- ✅ Loading states and user feedback
+- Complete authentication flow (signup → login → session check → logout)
+- Role-based access control (buyer-only validation)
+- Protected route navigation (redirect on unauthorized)
+- Form validation and error handling
+- API client error handling and retries
+- Loading states and user feedback
 
 ##### 1.5.2 Web-Provider Application
 **Location:** `apps/web-provider/src/`
@@ -357,16 +357,16 @@ Frontend unit tests validate React components, authentication context, route pro
   - Form mode detection (create vs update)
 
 **Critical Components Coverage:**
-- ✅ AuthContext: 100% (provider authentication logic)
-- ✅ ProtectedRoute: 100% (provider route protection)
-- ✅ TrainFormMUI: 94.37% (complex form with dynamic fields)
+- AuthContext: 100% (provider authentication logic)
+- ProtectedRoute: 100% (provider route protection)
+- TrainFormMUI: 94.37% (complex form with dynamic fields)
 
 **Key Test Scenarios:**
-- ✅ Provider-specific authentication flow
-- ✅ Role enforcement (provider-only access)
-- ✅ Dynamic form field management (add/remove stops/coaches)
-- ✅ Form validation for train creation/editing
-- ✅ Complex state management in forms
+- Provider-specific authentication flow
+- Role enforcement (provider-only access)
+- Dynamic form field management (add/remove stops/coaches)
+- Form validation for train creation/editing
+- Complex state management in forms
 
 #### 1.6 Frontend Testing Infrastructure
 
@@ -378,11 +378,11 @@ Frontend unit tests validate React components, authentication context, route pro
 - **Additional:** @testing-library/jest-dom 6.6.3, @testing-library/user-event 14.5.2
 
 **Mocking Strategy:**
-- ✅ Axios mocked at module level for API calls
-- ✅ React Router hooks mocked (useNavigate, useLocation)
-- ✅ Browser APIs mocked (matchMedia, IntersectionObserver, ResizeObserver)
-- ✅ API client functions mocked with vi.fn()
-- ✅ Authentication context mocked for component isolation
+- Axios mocked at module level for API calls
+- React Router hooks mocked (useNavigate, useLocation)
+- Browser APIs mocked (matchMedia, IntersectionObserver, ResizeObserver)
+- API client functions mocked with vi.fn()
+- Authentication context mocked for component isolation
 
 **Test Configuration:**
 - Global test setup with browser API mocks
@@ -429,11 +429,11 @@ Combined:     54/54 tests passing (100%)
 Our frontend testing strategy intentionally focuses on **critical business logic components** rather than achieving high overall coverage:
 
 **What We Test (Critical Components):**
-- ✅ Authentication logic (login, signup, session management)
-- ✅ Authorization and route protection
-- ✅ Core business forms (booking, train management)
-- ✅ API client and error handling
-- ✅ State management (context providers)
+- Authentication logic (login, signup, session management)
+- Authorization and route protection
+- Core business forms (booking, train management)
+- API client and error handling
+- State management (context providers)
 
 **What We Don't Test (Presentation Logic):**
 - ❌ Static pages (Home, About, Contact)
@@ -464,17 +464,17 @@ Integration tests validate interactions between services, external dependencies 
 
 | Suite | Test File | Test Cases | Duration | Status |
 |-------|-----------|------------|----------|---------|
-| **API Gateway** | `gateway.integration.test.js` | 25 | ~5.2s | ✅ Pass |
-| **Auth Service** | `auth.integration.test.js` | 23 | ~8.6s | ✅ Pass |
-| **User Service** | `user.integration.test.js` | 23 | ~9.4s | ✅ Pass |
-| **Provider Service** | `provider.integration.test.js` | 30 | ~7.3s | ✅ Pass |
-| **Booking Service** | `booking.integration.test.js` | 33 | ~15s | ✅ Pass |
-| **Payment Service** | `payment.integration.test.js` | 22 | ~12s | ✅ Pass |
-| **Payment Concurrency** | `payment-concurrency.integration.test.js` | 9 | ~18s | ✅ Pass |
-| **Search Service** | `search.integration.test.js` | 19 | ~4.3s | ✅ Pass |
-| **Pricing Service** | `pricing.integration.test.js` | 17 | ~7.4s | ✅ Pass |
-| **E2E Flow** | `booking-payment-flow.test.js` | 4 | ~40-70s | ✅ Pass |
-| **Total** | **10 suites** | **205** | **~150-200s** | **✅ Pass** |
+| **API Gateway** | `gateway.integration.test.js` | 25 | ~5.2s | Pass |
+| **Auth Service** | `auth.integration.test.js` | 23 | ~8.6s | Pass |
+| **User Service** | `user.integration.test.js` | 23 | ~9.4s | Pass |
+| **Provider Service** | `provider.integration.test.js` | 30 | ~7.3s | Pass |
+| **Booking Service** | `booking.integration.test.js` | 33 | ~15s | Pass |
+| **Payment Service** | `payment.integration.test.js` | 22 | ~12s | Pass |
+| **Payment Concurrency** | `payment-concurrency.integration.test.js` | 9 | ~18s | Pass |
+| **Search Service** | `search.integration.test.js` | 19 | ~4.3s | Pass |
+| **Pricing Service** | `pricing.integration.test.js` | 17 | ~7.4s | Pass |
+| **E2E Flow** | `booking-payment-flow.test.js` | 4 | ~40-70s | Pass |
+| **Total** | **10 suites** | **205** | **~150-200s** | **Pass** |
 
 ### 2.2 Integration Test Details
 
@@ -482,16 +482,16 @@ Integration tests validate interactions between services, external dependencies 
 **Location:** `tests/integration/gateway/`
 
 **Test Coverage:**
-- ✅ Health check endpoint availability
-- ✅ CORS configuration and headers
-- ✅ JWT token validation (valid, invalid, expired)
-- ✅ Service routing to all 7 backend services
-- ✅ Request/response flow preservation (headers, body)
-- ✅ Internal API secret injection to backend
-- ✅ Error handling (502 Bad Gateway, malformed requests)
-- ✅ Performance (concurrent requests, response time <3s)
-- ✅ Security (no stack trace exposure, header stripping)
-- ✅ HTTP methods support (GET, POST, PUT, DELETE)
+- Health check endpoint availability
+- CORS configuration and headers
+- JWT token validation (valid, invalid, expired)
+- Service routing to all 7 backend services
+- Request/response flow preservation (headers, body)
+- Internal API secret injection to backend
+- Error handling (502 Bad Gateway, malformed requests)
+- Performance (concurrent requests, response time <3s)
+- Security (no stack trace exposure, header stripping)
+- HTTP methods support (GET, POST, PUT, DELETE)
 
 **Key Validations:**
 - Routes requests correctly based on URL patterns
@@ -504,15 +504,15 @@ Integration tests validate interactions between services, external dependencies 
 **Location:** `tests/integration/auth/`
 
 **Test Coverage:**
-- ✅ User registration (buyer and provider roles)
-- ✅ User login with JWT token issuance
-- ✅ Token refresh mechanism
-- ✅ User logout and token invalidation
-- ✅ Protected route access (`/me` endpoint)
-- ✅ Email and password validation
-- ✅ Role assignment and verification
-- ✅ Password hashing (bcrypt) security
-- ✅ Complete auth flow (register → login → refresh → logout)
+- User registration (buyer and provider roles)
+- User login with JWT token issuance
+- Token refresh mechanism
+- User logout and token invalidation
+- Protected route access (`/me` endpoint)
+- Email and password validation
+- Role assignment and verification
+- Password hashing (bcrypt) security
+- Complete auth flow (register → login → refresh → logout)
 
 **Key Validations:**
 - Duplicate email returns 409 Conflict
@@ -526,14 +526,14 @@ Integration tests validate interactions between services, external dependencies 
 **Location:** `tests/integration/user/`
 
 **Test Coverage:**
-- ✅ Get user profile with authentication
-- ✅ Update profile information (name)
-- ✅ Change email with password verification
-- ✅ Change password with current password validation
-- ✅ Input validation (name length, email format, password strength)
-- ✅ Security (password hash not exposed in responses)
-- ✅ Atomic updates (no password rehashing on profile update)
-- ✅ Complete profile management flow
+- Get user profile with authentication
+- Update profile information (name)
+- Change email with password verification
+- Change password with current password validation
+- Input validation (name length, email format, password strength)
+- Security (password hash not exposed in responses)
+- Atomic updates (no password rehashing on profile update)
+- Complete profile management flow
 
 **Key Validations:**
 - Unauthorized access returns 401
@@ -547,23 +547,23 @@ Integration tests validate interactions between services, external dependencies 
 **Location:** `tests/integration/provider/`
 
 **Test Coverage:**
-- ✅ Train CRUD operations (Create, Read, Update, Delete)
-- ✅ Multi-stop trains (2-4 stations with intermediate stops)
-- ✅ Schedule CRUD operations (single and multiple legs)
-- ✅ Train number uniqueness validation (5-digit numeric)
-- ✅ Station code validation (verified against Station collection)
-- ✅ Comprehensive stop timing validation
-- ✅ First stop: no arrival, departure required
-- ✅ Last stop: arrival required, no departure
-- ✅ Intermediate stops: both times required, departure > arrival
-- ✅ Origin/destination change restrictions on update
-- ✅ Ownership verification (providers can only manage their trains)
-- ✅ Cascade deletion (deleting train removes all schedules)
-- ✅ Duplicate schedule prevention (same train, same date)
-- ✅ Cross-provider access control (403 Forbidden)
-- ✅ Train listing by provider
-- ✅ Schedule listing by provider and train
-- ✅ Multiple schedule legs for multi-stop trains
+- Train CRUD operations (Create, Read, Update, Delete)
+- Multi-stop trains (2-4 stations with intermediate stops)
+- Schedule CRUD operations (single and multiple legs)
+- Train number uniqueness validation (5-digit numeric)
+- Station code validation (verified against Station collection)
+- Comprehensive stop timing validation
+- First stop: no arrival, departure required
+- Last stop: arrival required, no departure
+- Intermediate stops: both times required, departure > arrival
+- Origin/destination change restrictions on update
+- Ownership verification (providers can only manage their trains)
+- Cascade deletion (deleting train removes all schedules)
+- Duplicate schedule prevention (same train, same date)
+- Cross-provider access control (403 Forbidden)
+- Train listing by provider
+- Schedule listing by provider and train
+- Multiple schedule legs for multi-stop trains
 
 **Key Validations:**
 - Invalid station codes rejected (400)
@@ -577,17 +577,17 @@ Integration tests validate interactions between services, external dependencies 
 **Location:** `tests/integration/booking/`
 
 **Test Coverage:**
-- ✅ Booking creation (PENDING status, 202 Accepted)
-- ✅ Worker processes booking (PENDING → RESERVED)
-- ✅ Booking status retrieval
-- ✅ Payment initiation for RESERVED bookings
-- ✅ Booking cancellation with refund
-- ✅ User bookings listing with filters
-- ✅ Authorization (users can only access their bookings)
-- ✅ Error handling (invalid IDs, insufficient seats, etc.)
-- ✅ Seat inventory decrement on reservation
-- ✅ Seat inventory increment on cancellation
-- ✅ Queue integration (RabbitMQ message publishing)
+- Booking creation (PENDING status, 202 Accepted)
+- Worker processes booking (PENDING → RESERVED)
+- Booking status retrieval
+- Payment initiation for RESERVED bookings
+- Booking cancellation with refund
+- User bookings listing with filters
+- Authorization (users can only access their bookings)
+- Error handling (invalid IDs, insufficient seats, etc.)
+- Seat inventory decrement on reservation
+- Seat inventory increment on cancellation
+- Queue integration (RabbitMQ message publishing)
 
 **Key Validations:**
 - Booking creation returns 202 with bookingId
@@ -601,19 +601,19 @@ Integration tests validate interactions between services, external dependencies 
 **Location:** `tests/integration/payment/`
 
 **Test Coverage:**
-- ✅ Payment intent creation via Stripe API
-- ✅ Payment intent retrieval
-- ✅ Full refund processing
-- ✅ Partial refund processing
-- ✅ Idempotency (duplicate payment prevention)
-- ✅ Error handling (invalid amounts, non-existent intents)
-- ✅ Health endpoint verification
-- ✅ Concurrent payment intent creation (5 simultaneous)
-- ✅ Rapid successive requests (10 sequential)
-- ✅ Payment intent reuse and retrieval
-- ✅ Double payment prevention (Stripe idempotency keys)
-- ✅ Race condition handling (create/retrieve concurrency)
-- ✅ Multiple bookings concurrent processing (10 bookings)
+- Payment intent creation via Stripe API
+- Payment intent retrieval
+- Full refund processing
+- Partial refund processing
+- Idempotency (duplicate payment prevention)
+- Error handling (invalid amounts, non-existent intents)
+- Health endpoint verification
+- Concurrent payment intent creation (5 simultaneous)
+- Rapid successive requests (10 sequential)
+- Payment intent reuse and retrieval
+- Double payment prevention (Stripe idempotency keys)
+- Race condition handling (create/retrieve concurrency)
+- Multiple bookings concurrent processing (10 bookings)
 
 **Key Validations:**
 - Payment intents created successfully with Stripe
@@ -627,17 +627,17 @@ Integration tests validate interactions between services, external dependencies 
 **Location:** `tests/integration/search/`
 
 **Test Coverage:**
-- ✅ Basic journey search with required parameters
-- ✅ Date range searches (±N days from base date)
-- ✅ Coach type filtering (AC only / all types)
-- ✅ Seat availability filtering (minimum seats required)
-- ✅ Sorting options (departure time, arrival time, duration)
-- ✅ Combined filters (multiple filters applied together)
-- ✅ Journey details validation (stops, timing, pricing)
-- ✅ Duration calculation accuracy
-- ✅ Case-insensitive station codes
-- ✅ Error handling (missing params, invalid dates)
-- ✅ Security (internal API authentication required)
+- Basic journey search with required parameters
+- Date range searches (±N days from base date)
+- Coach type filtering (AC only / all types)
+- Seat availability filtering (minimum seats required)
+- Sorting options (departure time, arrival time, duration)
+- Combined filters (multiple filters applied together)
+- Journey details validation (stops, timing, pricing)
+- Duration calculation accuracy
+- Case-insensitive station codes
+- Error handling (missing params, invalid dates)
+- Security (internal API authentication required)
 
 **Key Validations:**
 - Search requires origin, destination, date
@@ -651,16 +651,16 @@ Integration tests validate interactions between services, external dependencies 
 **Location:** `tests/integration/pricing/`
 
 **Test Coverage:**
-- ✅ Basic pricing calculations (no surcharges)
-- ✅ Urgency surcharges (50% <24h, 20% <72h, 10% <1 week)
-- ✅ Demand-based surcharges (80% >90% full, 40% >75% full, 15% >50% full)
-- ✅ Day-of-week surcharges (20% Saturday, 15% Friday/Sunday)
-- ✅ Combined surcharges (multiple rules simultaneously)
-- ✅ Price breakdown validation (basePrice + all surcharges)
-- ✅ Input validation (missing/invalid parameters)
-- ✅ Security (internal API authentication)
-- ✅ Dynamic date handling (urgency window testing)
-- ✅ Multi-stop journey pricing (base price aggregation)
+- Basic pricing calculations (no surcharges)
+- Urgency surcharges (50% <24h, 20% <72h, 10% <1 week)
+- Demand-based surcharges (80% >90% full, 40% >75% full, 15% >50% full)
+- Day-of-week surcharges (20% Saturday, 15% Friday/Sunday)
+- Combined surcharges (multiple rules simultaneously)
+- Price breakdown validation (basePrice + all surcharges)
+- Input validation (missing/invalid parameters)
+- Security (internal API authentication)
+- Dynamic date handling (urgency window testing)
+- Multi-stop journey pricing (base price aggregation)
 
 **Key Validations:**
 - Base price calculated correctly
@@ -683,7 +683,7 @@ These tests validate **complete status transitions** through the entire booking 
 
 **Test Scenarios:**
 
-**1. Successful Payment Flow: PENDING → RESERVED → CONFIRMED** ✅  
+**1. Successful Payment Flow: PENDING → RESERVED → CONFIRMED**  
 *Duration: ~40-50 seconds*
 
 **Flow:**
@@ -694,12 +694,12 @@ These tests validate **complete status transitions** through the entire booking 
 5. Payment confirmation worker processes → updates booking (CONFIRMED status)
 
 **Key Validations:**
-- ✅ Booking created with proper status code (202)
-- ✅ Worker processes within expected time (~2-5 seconds)
-- ✅ Payment intent created with valid Stripe payment_intent ID
-- ✅ Payment confirmation processed successfully
-- ✅ Final status is CONFIRMED with matching payment intent ID
-- ✅ Seat inventory decremented correctly
+- Booking created with proper status code (202)
+- Worker processes within expected time (~2-5 seconds)
+- Payment intent created with valid Stripe payment_intent ID
+- Payment confirmation processed successfully
+- Final status is CONFIRMED with matching payment intent ID
+- Seat inventory decremented correctly
 
 **Technical Details:**
 - Uses curl to call Stripe API directly: `stripe.paymentIntents.confirm()`
@@ -709,7 +709,7 @@ These tests validate **complete status transitions** through the entire booking 
 
 ---
 
-**2. Failed Payment Flow: PENDING → RESERVED → FAILED_SEAT_RELEASED** ✅  
+**2. Failed Payment Flow: PENDING → RESERVED → FAILED_SEAT_RELEASED**  
 *Duration: ~40-50 seconds*
 
 **Flow:**
@@ -720,12 +720,12 @@ These tests validate **complete status transitions** through the entire booking 
 5. Payment failure worker processes → releases seats (FAILED_SEAT_RELEASED)
 
 **Key Validations:**
-- ✅ Booking reaches RESERVED status before payment attempt
-- ✅ Payment intent created successfully
-- ✅ Declined card triggers proper failure handling
-- ✅ Final status is FAILED or FAILED_SEAT_RELEASED
-- ✅ Seats released back to schedule inventory
-- ✅ Seat count returned to original value
+- Booking reaches RESERVED status before payment attempt
+- Payment intent created successfully
+- Declined card triggers proper failure handling
+- Final status is FAILED or FAILED_SEAT_RELEASED
+- Seats released back to schedule inventory
+- Seat count returned to original value
 
 **Technical Details:**
 - Tests Stripe test card for declined payments
@@ -735,7 +735,7 @@ These tests validate **complete status transitions** through the entire booking 
 
 ---
 
-**3. Cancellation Flow: CONFIRMED → CANCELLED → CANCELLED_SEAT_RELEASED** ✅  
+**3. Cancellation Flow: CONFIRMED → CANCELLED → CANCELLED_SEAT_RELEASED**  
 *Duration: ~60-70 seconds (longest test - full booking + cancellation)*
 
 **Flow:**
@@ -747,14 +747,14 @@ These tests validate **complete status transitions** through the entire booking 
 6. Seat release worker processes → releases seats (CANCELLED_SEAT_RELEASED)
 
 **Key Validations:**
-- ✅ Booking successfully confirmed before cancellation
-- ✅ Cancellation API returns 200 OK
-- ✅ Cancellation penalty calculated correctly
-- ✅ Refund amount = total price - penalty
-- ✅ Refund processed via Stripe refund API
-- ✅ Status transitions: CONFIRMED → CANCELLED → CANCELLED_SEAT_RELEASED
-- ✅ Seats returned to inventory after cancellation
-- ✅ Refund ID stored in booking record
+- Booking successfully confirmed before cancellation
+- Cancellation API returns 200 OK
+- Cancellation penalty calculated correctly
+- Refund amount = total price - penalty
+- Refund processed via Stripe refund API
+- Status transitions: CONFIRMED → CANCELLED → CANCELLED_SEAT_RELEASED
+- Seats returned to inventory after cancellation
+- Refund ID stored in booking record
 
 **Technical Details:**
 - Tests complete booking lifecycle (creation → payment → cancellation)
@@ -765,7 +765,7 @@ These tests validate **complete status transitions** through the entire booking 
 
 ---
 
-**4. Payment Cancellation Flow: RESERVED → FAILED_SEAT_RELEASED** ✅  
+**4. Payment Cancellation Flow: RESERVED → FAILED_SEAT_RELEASED**  
 *Duration: ~40-50 seconds*
 
 **Flow:**
@@ -776,12 +776,12 @@ These tests validate **complete status transitions** through the entire booking 
 5. Failure worker releases seats (FAILED_SEAT_RELEASED)
 
 **Key Validations:**
-- ✅ Payment intent created successfully
-- ✅ Payment cancellation handled gracefully
-- ✅ Seats released when payment not completed
-- ✅ Final status is FAILED or FAILED_SEAT_RELEASED
-- ✅ No orphaned reservations
-- ✅ Inventory consistency maintained
+- Payment intent created successfully
+- Payment cancellation handled gracefully
+- Seats released when payment not completed
+- Final status is FAILED or FAILED_SEAT_RELEASED
+- No orphaned reservations
+- Inventory consistency maintained
 
 **Technical Details:**
 - Tests abandoned payment scenario
@@ -819,14 +819,14 @@ These tests validate **complete status transitions** through the entire booking 
 - Full successful flow: ~40-50s
 
 **What Makes These E2E Tests Comprehensive:**
-1. ✅ **Real External APIs:** Uses actual Stripe API, not mocks
-2. ✅ **Async Processing:** Tests RabbitMQ queue workers in real-time
-3. ✅ **Cross-Service:** Validates communication across 5+ services
-4. ✅ **State Management:** Tests all critical status transitions
-5. ✅ **Data Consistency:** Verifies seat inventory at each stage
-6. ✅ **Error Scenarios:** Tests both success and failure paths
-7. ✅ **Timing:** Validates async operations complete within SLA
-8. ✅ **End-to-End:** From user action to final state confirmation
+1. **Real External APIs:** Uses actual Stripe API, not mocks
+2. **Async Processing:** Tests RabbitMQ queue workers in real-time
+3. **Cross-Service:** Validates communication across 5+ services
+4. **State Management:** Tests all critical status transitions
+5. **Data Consistency:** Verifies seat inventory at each stage
+6. **Error Scenarios:** Tests both success and failure paths
+7. **Timing:** Validates async operations complete within SLA
+8. **End-to-End:** From user action to final state confirmation
 
 ### 2.3 Integration Test Execution
 
@@ -862,13 +862,13 @@ E2E tests are located under `tests/integration/e2e/` and validate complete user 
 
 Unlike unit tests (isolated) and integration tests (single service), E2E tests validate:
 
-✅ **Complete User Journeys:** From booking creation through payment confirmation  
-✅ **Real External APIs:** Actual Stripe API calls (not mocked)  
-✅ **Async Processing:** RabbitMQ workers processing in real-time  
-✅ **Multi-Service Flows:** Booking → Payment → Stripe → Queue → Workers  
-✅ **State Transitions:** All critical status changes validated  
-✅ **Data Consistency:** Seat inventory accuracy across states  
-✅ **Performance SLA:** Response times and processing times measured  
+**Complete User Journeys:** From booking creation through payment confirmation  
+**Real External APIs:** Actual Stripe API calls (not mocked)  
+**Async Processing:** RabbitMQ workers processing in real-time  
+**Multi-Service Flows:** Booking → Payment → Stripe → Queue → Workers  
+**State Transitions:** All critical status changes validated  
+**Data Consistency:** Seat inventory accuracy across states  
+**Performance SLA:** Response times and processing times measured  
 
 ### 3.3 E2E Test Scenarios Summary
 
@@ -908,12 +908,12 @@ npm run test:e2e
 ```
 
 **Prerequisites (Critical):**
-- ✅ All 9 services running (auth, user, provider, search, pricing, booking, payment, agent, gateway)
-- ✅ RabbitMQ with workers active
-- ✅ MongoDB connected with stations seeded
-- ✅ Stripe test API keys configured
-- ✅ Booking worker running (`node worker.js`)
-- ✅ Payment listener running (`node listener.js`)
+- All 9 services running (auth, user, provider, search, pricing, booking, payment, agent, gateway)
+- RabbitMQ with workers active
+- MongoDB connected with stations seeded
+- Stripe test API keys configured
+- Booking worker running (`node worker.js`)
+- Payment listener running (`node listener.js`)
 
 **Test Environment Setup:**
 ```bash
@@ -985,11 +985,11 @@ System tests validate complete user journeys across all services, testing the sy
 
 | Suite | Test File | Test Cases | Duration | Status |
 |-------|-----------|------------|----------|---------|
-| **Complete Booking Journey** | `complete-booking-journey.system.test.js` | 20+ | 60-90s | ✅ Pass |
-| **Concurrent Bookings** | `concurrent-bookings.system.test.js` | 10+ | 90-120s | ✅ Pass |
-| **Auth & Authorization** | `auth-authorization.system.test.js` | 25+ | 45-60s | ✅ Pass |
-| **Error Handling** | `error-handling.system.test.js` | 15+ | 60-75s | ✅ Pass |
-| **Total** | **4 suites** | **70+** | **~5-6 min** | **✅ Pass** |
+| **Complete Booking Journey** | `complete-booking-journey.system.test.js` | 20+ | 60-90s | Pass |
+| **Concurrent Bookings** | `concurrent-bookings.system.test.js` | 10+ | 90-120s | Pass |
+| **Auth & Authorization** | `auth-authorization.system.test.js` | 25+ | 45-60s | Pass |
+| **Error Handling** | `error-handling.system.test.js` | 15+ | 60-75s | Pass |
+| **Total** | **4 suites** | **70+** | **~5-6 min** | **Pass** |
 
 ### 4.2 System Test Details
 
@@ -1048,11 +1048,11 @@ System tests validate complete user journeys across all services, testing the sy
 - No orphaned data
 
 **Key Validations:**
-- ✅ End-to-end flow completes successfully
-- ✅ All async operations process correctly
-- ✅ Data consistency maintained across services
-- ✅ Authentication works across all services
-- ✅ Seat inventory accurate at all stages
+- End-to-end flow completes successfully
+- All async operations process correctly
+- Data consistency maintained across services
+- Authentication works across all services
+- Seat inventory accurate at all stages
 
 #### 4.2.2 Concurrent Bookings & Load Testing
 **Location:** `tests/system/concurrent-bookings.system.test.js`
@@ -1085,11 +1085,11 @@ System tests validate complete user journeys across all services, testing the sy
 - Lock mechanism validation
 
 **Key Validations:**
-- ✅ No double-booking occurs
-- ✅ Seat count never goes negative
-- ✅ Race conditions handled correctly
-- ✅ Performance meets SLA requirements
-- ✅ Database consistency maintained
+- No double-booking occurs
+- Seat count never goes negative
+- Race conditions handled correctly
+- Performance meets SLA requirements
+- Database consistency maintained
 
 #### 4.2.3 Authentication & Authorization
 **Location:** `tests/system/auth-authorization.system.test.js`
@@ -1140,11 +1140,11 @@ System tests validate complete user journeys across all services, testing the sy
 - User info propagated to backend services
 
 **Key Validations:**
-- ✅ RBAC enforced across all services
-- ✅ Authentication required for protected routes
-- ✅ JWT validation consistent
-- ✅ Password security maintained
-- ✅ Session management works correctly
+- RBAC enforced across all services
+- Authentication required for protected routes
+- JWT validation consistent
+- Password security maintained
+- Session management works correctly
 
 #### 4.2.4 Error Handling & Recovery
 **Location:** `tests/system/error-handling.system.test.js`
@@ -1189,11 +1189,11 @@ System tests validate complete user journeys across all services, testing the sy
 - Database transactions rolled back correctly
 
 **Key Validations:**
-- ✅ All errors return proper status codes
-- ✅ Error messages are descriptive
-- ✅ No data corruption on failures
-- ✅ System recovers gracefully
-- ✅ Seat inventory remains accurate
+- All errors return proper status codes
+- Error messages are descriptive
+- No data corruption on failures
+- System recovers gracefully
+- Seat inventory remains accurate
 
 ### 4.3 System Test Execution
 
@@ -1232,18 +1232,18 @@ npm run test:system
 | Service/Application | Unit Tests | Integration Tests | System Tests | Total Coverage |
 |---------------------|------------|-------------------|--------------|----------------|
 | **Backend Services** |
-| Auth | ✅ 24+ | ✅ 23 | ✅ 25+ | 89.89% |
-| User | ✅ 20+ | ✅ 23 | ✅ Covered | 93.42% |
-| Provider | ✅ 35+ | ✅ 30 | ✅ Covered | 73.91% |
-| Search | ✅ 15+ | ✅ 19 | ✅ Covered | 93.51% |
-| Booking | ✅ 45+ | ✅ 33 | ✅ 20+ | 75.57% |
-| Payment | ✅ N/A | ✅ 31 | ✅ Covered | N/A |
-| Pricing | ✅ 8+ | ✅ 17 | ✅ Covered | 100.00% |
-| Agent | ✅ 5+ | ✅ Health | ✅ Health | 100.00% |
-| API Gateway | ✅ N/A | ✅ 25 | ✅ All Tests | N/A |
+| Auth | 24+ | 23 | 25+ | 89.89% |
+| User | 20+ | 23 | Covered | 93.42% |
+| Provider | 35+ | 30 | Covered | 73.91% |
+| Search | 15+ | 19 | Covered | 93.51% |
+| Booking | 45+ | 33 | 20+ | 75.57% |
+| Payment | N/A | 31 | Covered | N/A |
+| Pricing | 8+ | 17 | Covered | 100.00% |
+| Agent | 5+ | Health | Health | 100.00% |
+| API Gateway | N/A | 25 | All Tests | N/A |
 | **Frontend Applications** |
-| Web-Buyer | ✅ 32 | N/A | N/A | 100% (critical) |
-| Web-Provider | ✅ 22 | N/A | N/A | 100% (critical) |
+| Web-Buyer | 32 | N/A | N/A | 100% (critical) |
+| Web-Provider | 22 | N/A | N/A | 100% (critical) |
 
 ### 5.3 Test Execution Commands
 
@@ -1294,24 +1294,24 @@ cd tests && npm run test:system:booking
 
 ### 6.1 Testing Standards Followed
 
-✅ **Isolation:** Unit tests use mocks to isolate components  
-✅ **Independence:** Tests don't depend on execution order  
-✅ **Repeatability:** Tests produce consistent results  
-✅ **Clear Assertions:** Each test has clear pass/fail criteria  
-✅ **Descriptive Names:** Test names clearly describe what's being tested  
-✅ **Proper Setup/Teardown:** Database cleanup after tests  
-✅ **Error Scenarios:** Both success and failure paths tested  
-✅ **Edge Cases:** Boundary conditions validated  
-✅ **Async Handling:** Proper handling of promises and callbacks  
-✅ **Realistic Data:** Test data mirrors production scenarios  
+**Isolation:** Unit tests use mocks to isolate components  
+**Independence:** Tests don't depend on execution order  
+**Repeatability:** Tests produce consistent results  
+**Clear Assertions:** Each test has clear pass/fail criteria  
+**Descriptive Names:** Test names clearly describe what's being tested  
+**Proper Setup/Teardown:** Database cleanup after tests  
+**Error Scenarios:** Both success and failure paths tested  
+**Edge Cases:** Boundary conditions validated  
+**Async Handling:** Proper handling of promises and callbacks  
+**Realistic Data:** Test data mirrors production scenarios  
 
 ### 6.2 Test Documentation
 
-- ✅ Individual README files per test suite
-- ✅ Comprehensive test descriptions
-- ✅ Setup instructions documented
-- ✅ Troubleshooting guides available
-- ✅ Architecture diagrams for complex flows
+- Individual README files per test suite
+- Comprehensive test descriptions
+- Setup instructions documented
+- Troubleshooting guides available
+- Architecture diagrams for complex flows
 
 ### 6.3 Continuous Testing
 
@@ -1369,30 +1369,30 @@ The Railway Booking System has a comprehensive test suite covering **481+ test c
 ### Key Achievements:
 
 **Backend Testing:**
-✅ Complete unit test coverage for critical backend services (152+ tests)  
-✅ Comprehensive integration testing across all service interactions (201+ tests)  
-✅ **Dedicated E2E tests with real Stripe API and async queue processing (4 tests)**  
-✅ End-to-end system tests validating real user journeys (70+ tests)  
-✅ Payment integration fully tested with Stripe API (real and mocked)  
-✅ Async operations validated with RabbitMQ workers  
-✅ All critical status transitions tested (PENDING → RESERVED → CONFIRMED)  
-✅ Concurrency and race conditions validated  
-✅ RBAC and authentication thoroughly tested  
-✅ Error handling and recovery scenarios covered  
-✅ Seat inventory consistency verified across all operations  
+Complete unit test coverage for critical backend services (152+ tests)  
+Comprehensive integration testing across all service interactions (201+ tests)  
+**Dedicated E2E tests with real Stripe API and async queue processing (4 tests)**  
+End-to-end system tests validating real user journeys (70+ tests)  
+Payment integration fully tested with Stripe API (real and mocked)  
+Async operations validated with RabbitMQ workers  
+All critical status transitions tested (PENDING → RESERVED → CONFIRMED)  
+Concurrency and race conditions validated  
+RBAC and authentication thoroughly tested  
+Error handling and recovery scenarios covered  
+Seat inventory consistency verified across all operations  
 
 **Frontend Testing:**
-✅ Complete unit test coverage for critical frontend components (54 tests)  
-✅ **100% coverage of authentication business logic** (20 tests across both apps)  
-✅ **100% coverage of route protection logic** (7 tests)  
-✅ **99% coverage of login forms** with validation and error handling  
-✅ **94% coverage of complex train management forms**  
-✅ API client thoroughly tested with mocking strategies  
-✅ React Testing Library best practices followed  
-✅ Compatible with React 19 and latest tooling  
-✅ Industry-standard approach focusing on business logic  
-✅ Fast test execution (<5 seconds per app)  
-✅ Comprehensive mocking of external dependencies  
+Complete unit test coverage for critical frontend components (54 tests)  
+**100% coverage of authentication business logic** (20 tests across both apps)  
+**100% coverage of route protection logic** (7 tests)  
+**99% coverage of login forms** with validation and error handling  
+**94% coverage of complex train management forms**  
+API client thoroughly tested with mocking strategies  
+React Testing Library best practices followed  
+Compatible with React 19 and latest tooling  
+Industry-standard approach focusing on business logic  
+Fast test execution (<5 seconds per app)  
+Comprehensive mocking of external dependencies  
 
 ### Test Confidence Level: **VERY HIGH** ✅
 

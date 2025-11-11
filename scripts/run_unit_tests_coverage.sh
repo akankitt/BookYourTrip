@@ -78,10 +78,15 @@ run_service_tests() {
 
 # Main execution
 main() {
-    local base_dir=$(pwd)
+    # Get the project root directory (parent of scripts/)
+    local script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+    local base_dir=$(cd "$script_dir/.." && pwd)
     
     echo "🏁 Starting test run from: $base_dir"
     echo ""
+    
+    # Change to project root
+    cd "$base_dir"
     
     # Install Jest in all services if needed
     echo "📦 Installing Jest dependencies..."
