@@ -540,7 +540,7 @@ const SchedulesPage = () => {
                    statusColor === 'error' ? 'rgba(244, 67, 54, 0.3)' : 'rgba(158, 158, 158, 0.2)'}`,
           borderRadius: 3,
           position: 'relative',
-          overflow: 'hidden',
+          overflow: 'visible',
           transition: 'all 0.3s ease',
           '&:hover': {
             transform: 'translateY(-4px)',
@@ -735,7 +735,7 @@ const SchedulesPage = () => {
   }
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4, minHeight: '100vh' }}>
+    <Container maxWidth="xl" sx={{ py: 4 }}>
       {/* Enhanced Page Header */}
       <Box sx={{ 
         background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -744,7 +744,7 @@ const SchedulesPage = () => {
         mb: 4,
         color: 'white',
         position: 'relative',
-        overflow: 'hidden',
+        overflow: 'visible',
         '&::before': {
           content: '""',
           position: 'absolute',
