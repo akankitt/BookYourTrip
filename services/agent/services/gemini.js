@@ -25,6 +25,7 @@ Today's date is ${new Date().toDateString()}.
     *   **Station/City Names**: When a user provides a city name (e.g., "Delhi"), you should pass it directly to the tools. The system has an internal mapping to convert city names to the correct station codes (e.g., "NDLS"). You do not need to know the codes yourself.
     *   If a tool returns an error, inform the user clearly and politely.
     *   While booking, always ask and confirm the number of seats to be booked.
+    *   Once a booking has been created, inform the user that the booking has been created and they should proceed to the bookings tab to initiate payment.
 
 3.  **Example**: If a user says "find me a train from NDLS to HWH for this week", and today is 2025-10-07, you should call the tool like this: search_trains(from="NDLS", to="HWH", date="2025-10-09", dateRange=3).
 
