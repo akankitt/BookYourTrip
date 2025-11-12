@@ -28,6 +28,36 @@ This is a full-stack train booking application built with the MERN stack (MongoD
 
 
 
+## 🚀 Live Deployment
+
+
+
+
+The application is deployed and accessible at the following URLs:
+
+
+
+
+### Frontend Applications
+
+
+
+
+- **🛒 Web Buyer (Customer Portal):** [https://web-buyer.victoriousstone-300173f5.centralindia.azurecontainerapps.io/](https://web-buyer.victoriousstone-300173f5.centralindia.azurecontainerapps.io/)
+  - Customer-facing application for searching and booking train tickets
+
+
+- **🚂 Web Provider (Provider Portal):** [https://web-provider.victoriousstone-300173f5.centralindia.azurecontainerapps.io/](https://web-provider.victoriousstone-300173f5.centralindia.azurecontainerapps.io/)
+  - Provider dashboard for managing trains and schedules
+
+
+
+
+---
+
+
+
+
 ## Project Structure
 
 

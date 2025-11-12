@@ -9,13 +9,11 @@ import {
   DialogContent,
   Card,
   CardContent,
-  CardActions,
   Typography,
   Select,
   MenuItem,
   FormControl,
   InputLabel,
-  Paper,
   Chip,
   IconButton,
   Alert,
@@ -39,8 +37,6 @@ import {
   deleteSchedule,
   calculatePrice
 } from '../services/apiClient';
-import PageHeader from '../components/common/PageHeader';
-import ConfirmDialog from '../components/common/ConfirmDialog';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import toast from 'react-hot-toast';
 
@@ -305,8 +301,8 @@ const SchedulesPage = () => {
     };
 
     return (
-      <Box component="form" onSubmit={handleSubmit}>
-        <Grid container spacing={3}>
+      <Box component="form" onSubmit={handleSubmit} sx={{ pt: 2 }}>
+        <Grid container spacing={3} sx={{ mt: 1 }}>
           <Grid item xs={12} md={6}>
             <TextField
               fullWidth
@@ -507,216 +503,673 @@ const SchedulesPage = () => {
     );
   };
 
-  // Schedule Card Component
-  const ScheduleCard = ({ schedule }) => (
-    <Card 
-      sx={{ 
-        mb: 2,
-        background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%)',
-        border: '1px solid rgba(102, 126, 234, 0.2)',
-        transition: 'transform 0.2s ease-in-out',
-        '&:hover': {
-          transform: 'translateY(-2px)',
-          boxShadow: '0 4px 16px 0 rgba(31, 38, 135, 0.2)',
-        }
-      }}
-    >
-      <CardContent>
-        <Box display="flex" alignItems="center" justifyContent="space-between">
-          <Box display="flex" alignItems="center">
-            <CalendarToday color="primary" sx={{ mr: 2 }} />
-            <Box>
-              <Typography variant="h6">
-                {new Date(schedule.date).toLocaleDateString('en-US', {
-                  year: 'numeric', 
-                  month: 'long', 
-                  day: 'numeric', 
-                  timeZone: 'UTC'
-                })}
+  // Enhanced Schedule Card Component
+  const ScheduleCard = ({ schedule }) => {
+    const scheduleDate = new Date(schedule.date);
+    const today = new Date();
+    const isUpcoming = scheduleDate > today;
+    const isPast = scheduleDate < today;
+    const isToday = scheduleDate.toDateString() === today.toDateString();
+    
+    let statusColor = 'default';
+    let statusBg = 'rgba(158, 158, 158, 0.1)';
+    
+    if (schedule.status === 'active') {
+      if (isToday) {
+        statusColor = 'warning';
+        statusBg = 'rgba(255, 193, 7, 0.1)';
+      } else if (isUpcoming) {
+        statusColor = 'success';
+        statusBg = 'rgba(76, 175, 80, 0.1)';
+      } else {
+        statusColor = 'default';
+        statusBg = 'rgba(158, 158, 158, 0.1)';
+      }
+    } else {
+      statusColor = 'error';
+      statusBg = 'rgba(244, 67, 54, 0.1)';
+    }
+
+    return (
+      <Card 
+        sx={{ 
+          height: '100%',
+          background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 249, 250, 0.9) 100%)',
+          border: `1px solid ${statusColor === 'success' ? 'rgba(76, 175, 80, 0.3)' : 
+                   statusColor === 'warning' ? 'rgba(255, 193, 7, 0.3)' :
+                   statusColor === 'error' ? 'rgba(244, 67, 54, 0.3)' : 'rgba(158, 158, 158, 0.2)'}`,
+          borderRadius: 3,
+          position: 'relative',
+          overflow: 'hidden',
+          transition: 'all 0.3s ease',
+          '&:hover': {
+            transform: 'translateY(-4px)',
+            boxShadow: `0 8px 25px 0 ${statusColor === 'success' ? 'rgba(76, 175, 80, 0.3)' : 
+                       statusColor === 'warning' ? 'rgba(255, 193, 7, 0.3)' :
+                       statusColor === 'error' ? 'rgba(244, 67, 54, 0.3)' : 'rgba(0, 0, 0, 0.15)'}`,
+          },
+          '&::before': {
+            content: '""',
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: 4,
+            background: statusColor === 'success' ? 'linear-gradient(90deg, #4caf50, #8bc34a)' : 
+                       statusColor === 'warning' ? 'linear-gradient(90deg, #ffc107, #ff9800)' :
+                       statusColor === 'error' ? 'linear-gradient(90deg, #f44336, #e91e63)' : 
+                       'linear-gradient(90deg, #9e9e9e, #bdbdbd)'
+          }
+        }}
+      >
+        <CardContent sx={{ p: 3, position: 'relative' }}>
+          {/* Date and Day Display */}
+          <Box display="flex" alignItems="center" justifyContent="space-between" mb={2}>
+            <Box display="flex" alignItems="center">
+              <Box sx={{
+                background: statusBg,
+                borderRadius: 3,
+                p: 2,
+                mr: 2,
+                border: `1px solid ${statusColor === 'success' ? 'rgba(76, 175, 80, 0.3)' : 
+                         statusColor === 'warning' ? 'rgba(255, 193, 7, 0.3)' :
+                         statusColor === 'error' ? 'rgba(244, 67, 54, 0.3)' : 'rgba(158, 158, 158, 0.2)'}`,
+                boxShadow: `0 2px 8px ${statusColor === 'success' ? 'rgba(76, 175, 80, 0.15)' : 
+                           statusColor === 'warning' ? 'rgba(255, 193, 7, 0.15)' :
+                           statusColor === 'error' ? 'rgba(244, 67, 54, 0.15)' : 'rgba(158, 158, 158, 0.1)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minWidth: 48,
+                minHeight: 48
+              }}>
+                <CalendarToday sx={{ 
+                  color: statusColor === 'success' ? 'success.main' : 
+                         statusColor === 'warning' ? 'warning.main' :
+                         statusColor === 'error' ? 'error.main' : 'text.secondary',
+                  fontSize: 24,
+                  filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.1))'
+                }} />
+              </Box>
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.2 }}>
+                  {scheduleDate.toLocaleDateString('en-US', {
+                    month: 'short', 
+                    day: 'numeric',
+                    year: 'numeric',
+                    timeZone: 'UTC'
+                  })}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.85rem' }}>
+                  {scheduleDate.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}
+                  {isToday && ' • Today'}
+                  {isUpcoming && !isToday && ' • Upcoming'}
+                  {isPast && ' • Completed'}
+                </Typography>
+              </Box>
+            </Box>
+            
+            {/* Status Chip */}
+            <Chip 
+              label={schedule.status.charAt(0).toUpperCase() + schedule.status.slice(1)} 
+              size="small"
+              sx={{
+                fontWeight: 600,
+                bgcolor: statusBg,
+                color: statusColor === 'success' ? 'success.main' : 
+                       statusColor === 'warning' ? 'warning.main' :
+                       statusColor === 'error' ? 'error.main' : 'text.secondary',
+                border: `1px solid ${statusColor === 'success' ? 'rgba(76, 175, 80, 0.3)' : 
+                         statusColor === 'warning' ? 'rgba(255, 193, 7, 0.3)' :
+                         statusColor === 'error' ? 'rgba(244, 67, 54, 0.3)' : 'rgba(158, 158, 158, 0.2)'}`,
+                '& .MuiChip-label': { px: 2, py: 0.5 }
+              }}
+            />
+          </Box>
+
+          {/* Schedule Info */}
+          <Box sx={{ mb: 3 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              <strong>Train:</strong> {selectedTrain?.name} (#{selectedTrain?.number})
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              <strong>Route:</strong> {selectedTrain?.startStationCode} → {selectedTrain?.endStationCode}
+            </Typography>
+          </Box>
+
+          {/* Quick Stats */}
+          <Box sx={{ 
+            display: 'flex', 
+            justifyContent: 'space-between', 
+            alignItems: 'center',
+            mb: 3,
+            p: 2,
+            bgcolor: 'rgba(0, 0, 0, 0.02)',
+            borderRadius: 2,
+            border: '1px solid rgba(0, 0, 0, 0.06)'
+          }}>
+            <Box textAlign="center">
+              <Typography variant="caption" color="text.secondary" display="block">
+                Legs
               </Typography>
-              <Chip 
-                label={schedule.status} 
-                size="small"
-                color={schedule.status === 'active' ? 'success' : 'error'}
-                sx={{ mt: 0.5 }}
-              />
+              <Typography variant="h6" sx={{ fontWeight: 600, color: 'primary.main' }}>
+                {schedule.legs?.length || 0}
+              </Typography>
+            </Box>
+            <Box textAlign="center">
+              <Typography variant="caption" color="text.secondary" display="block">
+                Coach Types
+              </Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600, color: 'primary.main' }}>
+                {schedule.legs?.[0]?.detailsByCoach?.length || 0}
+              </Typography>
+            </Box>
+            <Box textAlign="center">
+              <Typography variant="caption" color="text.secondary" display="block">
+                Total Seats
+              </Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600, color: 'primary.main' }}>
+                {schedule.legs?.[0]?.detailsByCoach?.reduce((sum, coach) => sum + coach.totalSeats, 0) || 0}
+              </Typography>
             </Box>
           </Box>
-          <Box>
-            <IconButton 
-              onClick={() => openScheduleEdit(schedule)}
-              sx={{ 
-                color: 'warning.main',
-                bgcolor: 'rgba(255, 193, 7, 0.1)',
-                mr: 1,
-                '&:hover': { bgcolor: 'rgba(255, 193, 7, 0.2)' }
-              }}
-            >
-              <Edit />
-            </IconButton>
-            <IconButton 
-              onClick={() => handleDeleteSchedule(schedule._id, new Date(schedule.date).toLocaleDateString())}
-              sx={{ 
-                color: 'error.main',
-                bgcolor: 'rgba(244, 67, 54, 0.1)',
-                '&:hover': { bgcolor: 'rgba(244, 67, 54, 0.2)' }
-              }}
-            >
-              <Delete />
-            </IconButton>
+
+          {/* Action Buttons */}
+          <Box display="flex" justifyContent="space-between" alignItems="center">
+            <Box display="flex" gap={1}>
+              <IconButton 
+                onClick={() => openScheduleEdit(schedule)}
+                size="small"
+                sx={{ 
+                  bgcolor: 'rgba(255, 193, 7, 0.12)',
+                  color: 'warning.main',
+                  border: '1px solid rgba(255, 193, 7, 0.3)',
+                  borderRadius: 2,
+                  width: 40,
+                  height: 40,
+                  '&:hover': { 
+                    bgcolor: 'rgba(255, 193, 7, 0.2)',
+                    transform: 'translateY(-2px)',
+                    boxShadow: '0 4px 12px rgba(255, 193, 7, 0.3)'
+                  },
+                  transition: 'all 0.3s ease'
+                }}
+              >
+                <Edit sx={{ fontSize: 18 }} />
+              </IconButton>
+              <IconButton 
+                onClick={() => handleDeleteSchedule(schedule._id, scheduleDate.toLocaleDateString())}
+                size="small"
+                sx={{ 
+                  bgcolor: 'rgba(244, 67, 54, 0.12)',
+                  color: 'error.main',
+                  border: '1px solid rgba(244, 67, 54, 0.3)',
+                  borderRadius: 2,
+                  width: 40,
+                  height: 40,
+                  '&:hover': { 
+                    bgcolor: 'rgba(244, 67, 54, 0.2)',
+                    transform: 'translateY(-2px)',
+                    boxShadow: '0 4px 12px rgba(244, 67, 54, 0.3)'
+                  },
+                  transition: 'all 0.3s ease'
+                }}
+              >
+                <Delete sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Box>
+            
+            <Typography variant="caption" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+              {isToday ? 'Departing Today' : 
+               isUpcoming ? `${Math.ceil((scheduleDate - today) / (1000 * 60 * 60 * 24))} days to go` :
+               'Completed'}
+            </Typography>
           </Box>
-        </Box>
-      </CardContent>
-    </Card>
-  );
+        </CardContent>
+      </Card>
+    );
+  };
 
   if (isLoading && trains.length === 0) {
     return <LoadingSpinner message="Loading schedules..." />;
   }
 
   return (
-    <Container maxWidth="xl" sx={{ py: 4 }}>
-      <PageHeader
-        title="Schedule Management"
-        subtitle="Manage your train schedules"
-        actions={
+    <Container maxWidth="xl" sx={{ py: 4, minHeight: '100vh' }}>
+      {/* Enhanced Page Header */}
+      <Box sx={{ 
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        borderRadius: 4,
+        p: 4,
+        mb: 4,
+        color: 'white',
+        position: 'relative',
+        overflow: 'hidden',
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          width: '50%',
+          height: '100%',
+          background: 'url("data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%23ffffff" fill-opacity="0.1"%3E%3Cpath d="M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")',
+          opacity: 0.1
+        }
+      }}>
+        <Box display="flex" alignItems="center" justifyContent="space-between" position="relative" zIndex={1}>
+          <Box display="flex" alignItems="center">
+            <Box sx={{
+              background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.15) 100%)',
+              borderRadius: 3,
+              p: 2.5,
+              mr: 3,
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+              backdropFilter: 'blur(10px)',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minWidth: 72,
+              minHeight: 72
+            }}>
+              <ScheduleIcon sx={{ fontSize: 36, color: 'white', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.2))' }} />
+            </Box>
+            <Box>
+              <Typography variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
+                Schedule Management
+              </Typography>
+              <Typography variant="h6" sx={{ opacity: 0.9, fontWeight: 400 }}>
+                Create and manage train schedules with dynamic pricing
+              </Typography>
+            </Box>
+          </Box>
           <Button 
             variant="contained" 
             startIcon={<Add />}
             onClick={openScheduleCreate}
             disabled={!selectedTrain}
+            size="large"
             sx={{
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              background: 'rgba(255, 255, 255, 0.15)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+              color: 'white',
+              py: 1.5,
+              px: 3,
+              borderRadius: 3,
+              fontWeight: 600,
+              fontSize: '1rem',
               '&:hover': {
-                background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
+                background: 'rgba(255, 255, 255, 0.25)',
+                transform: 'translateY(-2px)',
+                boxShadow: '0 8px 25px 0 rgba(0, 0, 0, 0.2)',
               },
               '&:disabled': {
-                background: 'rgba(0, 0, 0, 0.12)',
-              }
+                background: 'rgba(255, 255, 255, 0.1)',
+                color: 'rgba(255, 255, 255, 0.5)',
+                transform: 'none',
+                boxShadow: 'none',
+              },
+              transition: 'all 0.3s ease'
             }}
           >
             Add New Schedule
           </Button>
-        }
-      />
+        </Box>
+      </Box>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
+        <Alert 
+          severity="error" 
+          sx={{ 
+            mb: 3,
+            borderRadius: 3,
+            border: '1px solid rgba(244, 67, 54, 0.3)',
+            '& .MuiAlert-message': {
+              fontWeight: 500
+            }
+          }}
+        >
           {error}
         </Alert>
       )}
 
-      <Grid container spacing={3}>
-        {/* Train Selection */}
-        <Grid item xs={12} md={4}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Select Train
-              </Typography>
-              
-              {trains.length > 0 ? (
-                <FormControl fullWidth>
-                  <InputLabel>Choose a train</InputLabel>
-                  <Select
-                    value={selectedTrain?._id || ''}
-                    label="Choose a train"
-                    onChange={handleTrainChange}
-                  >
-                    {trains.map((train) => (
-                      <MenuItem key={train._id} value={train._id}>
-                        <Box display="flex" alignItems="center" gap={1}>
-                          <TrainIcon color="primary" />
-                          <Box>
-                            <Typography variant="body2" fontWeight="medium">
-                              {train.name} (#{train.number})
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              {train.startStationCode} → {train.endStationCode}
-                            </Typography>
-                          </Box>
-                        </Box>
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              ) : (
-                <Typography variant="body2" color="text.secondary">
-                  No trains available. Add trains first.
-                </Typography>
-              )}
-
-              {selectedTrain && (
-                <Box sx={{ mt: 2, p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
-                  <Typography variant="subtitle2" gutterBottom>
-                    Selected Train Details:
-                  </Typography>
-                  <Typography variant="body2">
-                    <strong>Name:</strong> {selectedTrain.name}
-                  </Typography>
-                  <Typography variant="body2">
-                    <strong>Number:</strong> #{selectedTrain.number}
-                  </Typography>
-                  <Typography variant="body2">
-                    <strong>Route:</strong> {selectedTrain.startStationCode} → {selectedTrain.endStationCode}
-                  </Typography>
-                  <Typography variant="body2">
-                    <strong>Stops:</strong> {selectedTrain.stops?.length || 0}
-                  </Typography>
-                </Box>
-              )}
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Schedules List */}
-        <Grid item xs={12} md={8}>
-          {selectedTrain ? (
-            <Paper sx={{ p: 3 }}>
-              <Typography variant="h5" gutterBottom sx={{ fontWeight: 600 }}>
-                Schedules for {selectedTrain.name}
-              </Typography>
-              {schedules.length === 0 ? (
-                <Box textAlign="center" py={4}>
-                  <ScheduleIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-                  <Typography variant="h6" color="text.secondary" gutterBottom>
-                    No schedules found
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" mb={3}>
-                    Add a schedule for this train to get started
-                  </Typography>
-                  <Button 
-                    variant="contained" 
-                    startIcon={<Add />}
-                    onClick={openScheduleCreate}
-                    color="success"
-                  >
-                    Add First Schedule
-                  </Button>
-                </Box>
-              ) : (
-                <Box>
-                  {schedules.map(schedule => (
-                    <ScheduleCard key={schedule._id} schedule={schedule} />
-                  ))}
-                </Box>
-              )}
-            </Paper>
-          ) : (
-            <Paper sx={{ p: 4, textAlign: 'center' }}>
-              <TrainIcon sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-              <Typography variant="h6" color="text.secondary" gutterBottom>
-                Select a train to view schedules
+      {/* Enhanced Train Selection Section */}
+      <Card sx={{ 
+        mb: 4, 
+        background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.08) 0%, rgba(118, 75, 162, 0.08) 100%)',
+        border: '1px solid rgba(102, 126, 234, 0.2)',
+        borderRadius: 3
+      }}>
+        <CardContent sx={{ p: 4 }}>
+          <Box display="flex" alignItems="center" mb={3}>
+            <Box sx={{
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              borderRadius: 2.5,
+              p: 2,
+              mr: 3,
+              boxShadow: '0 4px 16px rgba(102, 126, 234, 0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minWidth: 56,
+              minHeight: 56
+            }}>
+              <TrainIcon sx={{ color: 'white', fontSize: 28, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.2))' }} />
+            </Box>
+            <Box>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                Train Selection
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Choose a train from the dropdown to manage its schedules.
+                Choose a train to manage its schedules
               </Typography>
-            </Paper>
-          )}
-        </Grid>
-      </Grid>
+            </Box>
+          </Box>
+          
+          {trains.length > 0 ? (
+            <Box>
+              <FormControl fullWidth size="medium">
+                <InputLabel sx={{ fontWeight: 500 }}>Choose a train to manage schedules</InputLabel>
+                <Select
+                  value={selectedTrain?._id || ''}
+                  label="Choose a train to manage schedules"
+                  onChange={handleTrainChange}
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: 2,
+                      '&:hover': {
+                        '& > fieldset': { borderColor: '#667eea' }
+                      }
+                    }
+                  }}
+                >
+                  {trains.map((train) => (
+                    <MenuItem key={train._id} value={train._id} sx={{ py: 2 }}>
+                      <Box display="flex" alignItems="center" gap={2} width="100%">
+                        <Box sx={{
+                          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                          borderRadius: 2,
+                          p: 1.5,
+                          minWidth: 48,
+                          minHeight: 48,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxShadow: '0 2px 8px rgba(102, 126, 234, 0.25)'
+                        }}>
+                          <TrainIcon sx={{ color: 'white', fontSize: 22, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.2))' }} />
+                        </Box>
+                        <Box flex={1}>
+                          <Typography variant="body1" fontWeight="medium" color="text.primary">
+                            {train.name}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            #{train.number} • {train.startStationCode} → {train.endStationCode}
+                          </Typography>
+                        </Box>
+                        <Chip 
+                          label={`${train.stops?.length || 0} stops`} 
+                          size="small" 
+                          color="primary" 
+                          variant="outlined"
+                        />
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
 
-      {/* Schedule Form Modal */}
+              {selectedTrain && (
+                <Card sx={{ 
+                  mt: 3, 
+                  background: 'linear-gradient(135deg, rgba(76, 175, 80, 0.08) 0%, rgba(139, 195, 74, 0.08) 100%)',
+                  border: '1px solid rgba(76, 175, 80, 0.2)',
+                  borderRadius: 2
+                }}>
+                  <CardContent sx={{ p: 3 }}>
+                    <Box display="flex" alignItems="center" mb={2}>
+                      <Box sx={{
+                        background: 'linear-gradient(135deg, #4caf50 0%, #8bc34a 100%)',
+                        borderRadius: 2,
+                        p: 1.5,
+                        mr: 2,
+                        boxShadow: '0 2px 8px rgba(76, 175, 80, 0.25)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        minWidth: 40,
+                        minHeight: 40
+                      }}>
+                        <TrainIcon sx={{ color: 'white', fontSize: 20, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.2))' }} />
+                      </Box>
+                      <Typography variant="h6" sx={{ fontWeight: 600, color: 'success.main' }}>
+                        Selected Train Details
+                      </Typography>
+                    </Box>
+                    <Grid container spacing={3}>
+                      <Grid item xs={12} sm={6}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
+                          <Typography variant="body2" color="text.secondary" sx={{ minWidth: 80 }}>
+                            Name:
+                          </Typography>
+                          <Typography variant="body1" fontWeight="medium">
+                            {selectedTrain.name}
+                          </Typography>
+                        </Box>
+                        <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
+                          <Typography variant="body2" color="text.secondary" sx={{ minWidth: 80 }}>
+                            Number:
+                          </Typography>
+                          <Chip label={`#${selectedTrain.number}`} size="small" color="primary" />
+                        </Box>
+                      </Grid>
+                      <Grid item xs={12} sm={6}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
+                          <Typography variant="body2" color="text.secondary" sx={{ minWidth: 80 }}>
+                            Route:
+                          </Typography>
+                          <Typography variant="body1" fontWeight="medium">
+                            {selectedTrain.startStationCode} → {selectedTrain.endStationCode}
+                          </Typography>
+                        </Box>
+                        <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
+                          <Typography variant="body2" color="text.secondary" sx={{ minWidth: 80 }}>
+                            Stops:
+                          </Typography>
+                          <Chip 
+                            label={`${selectedTrain.stops?.length || 0} stations`} 
+                            size="small" 
+                            color="success" 
+                          />
+                        </Box>
+                      </Grid>
+                    </Grid>
+                  </CardContent>
+                </Card>
+              )}
+            </Box>
+          ) : (
+            <Box textAlign="center" py={6}>
+              <Box sx={{
+                background: 'linear-gradient(135deg, rgba(244, 67, 54, 0.15) 0%, rgba(233, 30, 99, 0.15) 100%)',
+                borderRadius: 3,
+                width: 80,
+                height: 80,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto',
+                mb: 3,
+                border: '2px solid rgba(244, 67, 54, 0.2)',
+                boxShadow: '0 4px 16px rgba(244, 67, 54, 0.2)'
+              }}>
+                <TrainIcon sx={{ fontSize: 36, color: 'error.main', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }} />
+              </Box>
+              <Typography variant="h6" color="text.secondary" gutterBottom sx={{ fontWeight: 600 }}>
+                No Trains Available
+              </Typography>
+              <Typography variant="body2" color="text.secondary" mb={3}>
+                You need to add trains first before creating schedules
+              </Typography>
+              <Button 
+                variant="contained" 
+                startIcon={<Add />}
+                sx={{
+                  background: 'linear-gradient(135deg, #ff5722 0%, #e91e63 100%)',
+                  '&:hover': {
+                    background: 'linear-gradient(135deg, #e64a19 0%, #c2185b 100%)',
+                  }
+                }}
+                onClick={() => window.location.href = '/trains'}
+              >
+                Add Your First Train
+              </Button>
+            </Box>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Enhanced Schedules Display Section */}
+      {selectedTrain ? (
+        <Card sx={{ 
+          background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 249, 250, 0.95) 100%)',
+          border: '1px solid rgba(0, 0, 0, 0.08)',
+          borderRadius: 3,
+          boxShadow: '0 4px 20px 0 rgba(31, 38, 135, 0.15)'
+        }}>
+          <CardContent sx={{ p: 4 }}>
+            <Box display="flex" alignItems="center" justifyContent="space-between" mb={4}>
+              <Box display="flex" alignItems="center">
+                <Box sx={{
+                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  borderRadius: 2.5,
+                  p: 2,
+                  mr: 3,
+                  boxShadow: '0 4px 16px rgba(102, 126, 234, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: 56,
+                  minHeight: 56
+                }}>
+                  <ScheduleIcon sx={{ color: 'white', fontSize: 28, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.2))' }} />
+                </Box>
+                <Box>
+                  <Typography variant="h5" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                    Schedules for {selectedTrain.name}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Manage and track all schedules for this train
+                  </Typography>
+                </Box>
+              </Box>
+              <Chip 
+                label={`${schedules.length} Schedule${schedules.length !== 1 ? 's' : ''}`} 
+                color="primary" 
+                sx={{ 
+                  fontWeight: 600,
+                  px: 2
+                }}
+              />
+            </Box>
+            
+            {schedules.length === 0 ? (
+              <Box textAlign="center" py={8}>
+                <Box sx={{
+                  background: 'linear-gradient(135deg, rgba(156, 39, 176, 0.15) 0%, rgba(103, 58, 183, 0.15) 100%)',
+                  borderRadius: 3,
+                  width: 100,
+                  height: 100,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto',
+                  mb: 3,
+                  border: '2px solid rgba(156, 39, 176, 0.2)',
+                  boxShadow: '0 4px 16px rgba(156, 39, 176, 0.2)'
+                }}>
+                  <ScheduleIcon sx={{ fontSize: 48, color: 'primary.main', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }} />
+                </Box>
+                <Typography variant="h5" color="text.secondary" gutterBottom sx={{ fontWeight: 600 }}>
+                  No Schedules Yet
+                </Typography>
+                <Typography variant="body1" color="text.secondary" mb={4} sx={{ maxWidth: 400, mx: 'auto' }}>
+                  Create your first schedule for <strong>{selectedTrain.name}</strong> to start managing passenger bookings and train operations.
+                </Typography>
+                <Button 
+                  variant="contained" 
+                  startIcon={<Add />}
+                  onClick={openScheduleCreate}
+                  size="large"
+                  sx={{
+                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    py: 1.5,
+                    px: 4,
+                    borderRadius: 3,
+                    fontSize: '1rem',
+                    fontWeight: 600,
+                    '&:hover': {
+                      background: 'linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%)',
+                      transform: 'translateY(-2px)',
+                      boxShadow: '0 6px 25px 0 rgba(102, 126, 234, 0.4)',
+                    },
+                    transition: 'all 0.3s ease'
+                  }}
+                >
+                  Create First Schedule
+                </Button>
+              </Box>
+            ) : (
+              <Box>
+                <Grid container spacing={3}>
+                  {schedules.map(schedule => (
+                    <Grid item xs={12} sm={6} md={4} key={schedule._id}>
+                      <ScheduleCard schedule={schedule} />
+                    </Grid>
+                  ))}
+                </Grid>
+              </Box>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card sx={{ 
+          background: 'linear-gradient(135deg, rgba(158, 158, 158, 0.05) 0%, rgba(189, 189, 189, 0.05) 100%)',
+          border: '2px dashed rgba(158, 158, 158, 0.3)',
+          borderRadius: 3
+        }}>
+          <CardContent sx={{ p: 8, textAlign: 'center' }}>
+            <Box sx={{
+              background: 'linear-gradient(135deg, rgba(158, 158, 158, 0.15) 0%, rgba(189, 189, 189, 0.15) 100%)',
+              borderRadius: 3,
+              width: 120,
+              height: 120,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto',
+              mb: 4,
+              border: '2px solid rgba(158, 158, 158, 0.2)',
+              boxShadow: '0 4px 16px rgba(158, 158, 158, 0.15)'
+            }}>
+              <TrainIcon sx={{ fontSize: 56, color: 'text.secondary', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }} />
+            </Box>
+            <Typography variant="h4" color="text.secondary" gutterBottom sx={{ fontWeight: 600 }}>
+              Ready to Manage Schedules?
+            </Typography>
+            <Typography variant="h6" color="text.secondary" mb={3}>
+              Select a train above to view and manage its schedules
+            </Typography>
+            <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 500, mx: 'auto', lineHeight: 1.6 }}>
+              Choose from your available trains to create, edit, and manage schedules. 
+              You can set pricing, manage seat availability, and track all upcoming departures.
+            </Typography>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Enhanced Schedule Form Modal */}
       <Dialog 
         open={isScheduleModalOpen} 
         onClose={() => setIsScheduleModalOpen(false)}
@@ -724,19 +1177,41 @@ const SchedulesPage = () => {
         fullWidth
         PaperProps={{
           sx: {
+            borderRadius: 4,
             background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.9) 100%)',
             backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(102, 126, 234, 0.2)',
+            boxShadow: '0 24px 48px 0 rgba(31, 38, 135, 0.3)',
+          }
+        }}
+        BackdropProps={{
+          sx: {
+            background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.3) 0%, rgba(118, 75, 162, 0.3) 100%)',
+            backdropFilter: 'blur(8px)'
           }
         }}
       >
         <DialogTitle sx={{ 
           background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
           color: 'white',
-          fontWeight: 600
+          fontWeight: 700,
+          fontSize: '1.5rem',
+          px: 3,
+          py: 2,
+          position: 'relative',
+          '&::after': {
+            content: '""',
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            width: '100%',
+            height: 1,
+            background: 'linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.3) 50%, transparent 100%)'
+          }
         }}>
-          {editingSchedule ? 'Edit Schedule' : 'Add New Schedule'}
+          {editingSchedule ? '✏️ Edit Schedule' : '➕ Create New Schedule'}
         </DialogTitle>
-        <DialogContent sx={{ p: 3 }}>
+        <DialogContent sx={{ p: 3, pt: 6, minHeight: 500, mt: 2 }}>
           <ScheduleFormComponent
             train={selectedTrain}
             editingSchedule={editingSchedule}
@@ -754,16 +1229,72 @@ const SchedulesPage = () => {
         <CircularProgress color="inherit" />
       </Backdrop>
 
-      {/* Delete Confirmation Dialog */}
-      <ConfirmDialog
+      {/* Enhanced Delete Confirmation Dialog */}
+      <Dialog
         open={deleteDialog.open}
         onClose={() => setDeleteDialog({ open: false, type: '', id: null, name: '' })}
-        onConfirm={confirmDeleteSchedule}
-        title="Delete Schedule"
-        message={`Are you sure you want to delete "${deleteDialog.name}"? This action cannot be undone.`}
-        confirmText="Delete"
-        confirmColor="error"
-      />
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            border: '2px solid rgba(244, 67, 54, 0.2)',
+            background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 248, 248, 0.95) 100%)'
+          }
+        }}
+      >
+        <Box sx={{ p: 4, textAlign: 'center' }}>
+          <Box sx={{
+            background: 'linear-gradient(135deg, rgba(244, 67, 54, 0.15) 0%, rgba(233, 30, 99, 0.15) 100%)',
+            borderRadius: 3,
+            width: 80,
+            height: 80,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto',
+            mb: 3,
+            border: '2px solid rgba(244, 67, 54, 0.2)',
+            boxShadow: '0 4px 16px rgba(244, 67, 54, 0.2)'
+          }}>
+            <Delete sx={{ fontSize: 36, color: 'error.main', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }} />
+          </Box>
+          <Typography variant="h5" gutterBottom sx={{ fontWeight: 600, color: 'error.main' }}>
+            Delete Schedule
+          </Typography>
+          <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
+            Are you sure you want to delete "<strong>{deleteDialog.name}</strong>"? <br />
+            This action cannot be undone.
+          </Typography>
+          <Box display="flex" justifyContent="center" gap={2}>
+            <Button 
+              variant="outlined" 
+              onClick={() => setDeleteDialog({ open: false, type: '', id: null, name: '' })}
+              sx={{ 
+                borderRadius: 2,
+                px: 3,
+                py: 1
+              }}
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="contained" 
+              color="error"
+              onClick={confirmDeleteSchedule}
+              sx={{ 
+                borderRadius: 2,
+                px: 3,
+                py: 1,
+                background: 'linear-gradient(135deg, #f44336 0%, #e91e63 100%)',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #e53935 0%, #d81b60 100%)',
+                }
+              }}
+            >
+              Delete
+            </Button>
+          </Box>
+        </Box>
+      </Dialog>
     </Container>
   );
 };

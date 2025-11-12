@@ -2,10 +2,20 @@
 ## Railway Booking System (RailConnect)
 ### MERN Microservices Architecture on Azure
 
+**Project:** CS455 Software Engineering - Railway Ticket Booking Platform  
+**Course:** CS455 - Software Engineering  
+**Group:** 1  
 **Document Version:** 1.0  
 **Date:** November 10, 2025  
-**Project:** CS455 Software Engineering - Railway Ticket Booking Platform  
 **Deployment Region:** Central India (Azure)
+
+**Submitted by:**
+- Devansh Bansal - 220341
+- Divit Shah - 220995
+- Ruthvik Tunuguntla - 220924
+- Shaurya Sharma - 221007
+- Ankit Kaushik - 220158
+- Shashwat - 221005
 
 ---
 
@@ -366,243 +376,39 @@ Total: $67.50/month
 
 ### 3.1 Monthly Cost Breakdown by User Scale
 
-#### Scenario 1: Small Scale (1,000 Active Users, 100 Bookings/Month)
+**Note:** All scenarios use the same base configuration with auto-scaling. Stripe fees are pass-through costs recovered via customer service fees.
 
-**Container Deployment Configuration:**
-- **Total Containers:** 11 containers (1 replica per service)
-- **Scaling Configuration:** Minimum scale (baseline deployment)
-  * api-gateway: 1 replica (0.5 vCPU, 1.0 GiB)
-  * auth: 1 replica (0.25 vCPU, 0.5 GiB)
-  * user: 1 replica (0.25 vCPU, 0.5 GiB)
-  * provider: 1 replica (0.25 vCPU, 0.5 GiB)
-  * search: 1 replica (0.25 vCPU, 0.5 GiB)
-  * pricing: 1 replica (0.25 vCPU, 0.5 GiB)
-  * payment: 1 replica (0.25 vCPU, 0.5 GiB)
-  * booking: 1 replica (0.25 vCPU, 0.5 GiB) + 3 PM2 workers internally
-  * agent: 1 replica (0.25 vCPU, 0.5 GiB)
-  * web-buyer: 1 replica (0.25 vCPU, 0.5 GiB)
-  * web-provider: 1 replica (0.25 vCPU, 0.5 GiB)
-- **Total Resources:** 3.0 vCPU, 6.0 GiB memory
-- **Scaling Trigger:** CPU > 70% or Memory > 80% will add 1 replica to affected service
+| Cost Category | 1K Users | 10K Users | 100K Users | 500K Users | 1M Users |
+|--------------|----------|-----------|------------|------------|----------|
+| **Containers/Replicas** | 11 (min) | ~20 (avg 1.8x) | ~30 (avg 2.7x) | ~110 (avg 10x) | ~190 (avg 17x) |
+| **Resources (vCPU/Memory)** | 3.0 / 6.0 GiB | 5.4 / 10.8 GiB | 8.1 / 16.2 GiB | 33.5 / 67.0 GiB | 63.5 / 127.0 GiB |
+| **Azure Compute** | $225.52 | $405.94 | $608.90 | $2,255.20 | $4,284.88 |
+| **Azure ACR** | $5.55 | $5.55 | $6.50 | $8.00 | $12.00 |
+| **Azure Monitoring** | $0.00 | $0.00 | $21.00 | $85.00 | $170.00 |
+| **Azure Networking** | $2.00 | $8.00 | $40.00 | $175.00 | $415.00 |
+| **MongoDB Atlas** | M10: $58.50 | M10: $58.50 | M30: $225.00 | M50: $900.00 | M60: $1,800.00 |
+| **CloudAMQP** | Free: $0.00 | Tiger: $19.00 | Bunny: $99.00 | Panda: $399.00 | Lion: $999.00 |
+| **Google Gemini API** | $0.68 | $6.75 | $67.50 | $337.50 | $675.00 |
+| **Additional Services** | - | - | - | - | Redis: $250.00 |
+| **Additional Services** | - | - | - | - | Front Door: $65.00 |
+| **Core Infrastructure** | **$292.25** | **$503.74** | **$1,067.90** | **$4,159.70** | **$8,605.88** |
+| **Stripe (Pass-Through)** | $99.60 | $996.00 | $9,960.00 | $49,800.00 | $99,600.00 |
+| **Total with Stripe** | **$391.85** | **$1,499.74** | **$11,027.90** | **$53,959.70** | **$108,205.88** |
+| **Cost per User** | $0.292 | $0.050 | $0.011 | $0.008 | $0.009 |
+| **Cost per Booking** | $2.92 | $0.50 | $0.11 | $0.08 | $0.09 |
 
-| Cost Category | Monthly Cost | Notes |
-|--------------|--------------|-------|
-| **Azure Infrastructure** | | |
-| Container Apps Compute | $225.52 | 11 containers (1 replica each, 24/7) |
-| Container Registry (ACR) | $5.55 | Basic SKU + 3.3 GB storage |
-| Log Analytics | $0.00 | Within 5 GB/day free tier |
-| Application Insights | $0.00 | Within 5 GB/month free tier |
-| Network Egress | $2.00 | ~200 GB/month |
-| **Azure Subtotal** | **$233.07** | |
-| **External Services** | | |
-| MongoDB Atlas M10 | $58.50 | 2 GB RAM, 10 GB storage |
-| CloudAMQP (Lemur/Tiger) | $0.00 | Free tier sufficient |
-| Google Gemini API | $0.68 | ~50 queries/day (free tier) |
-| Stripe Payment Processing | $99.60 | 100 transactions × $24 average |
-| **External Services Subtotal** | **$158.78** | |
-| **Total Monthly Cost** | **$391.85** | |
-| **Cost Per User** | **$0.392** | Per active user/month |
-| **Cost Per Booking** | **$3.92** | Per successful booking |
+**Scaling Configuration Details:**
+- **1K Users:** All services at 1 replica (baseline)
+- **10K Users:** High-traffic services (api-gateway, search, booking, payment, web-buyer) at 2 replicas; others at 1
+- **100K Users:** 7 services at 3 replicas, 3 services at 2 replicas, 1 service at 1 replica
+- **500K Users:** Max replicas increased to 15; api-gateway/web-buyer at 15 replicas, critical services at 12, medium at 10
+- **1M Users:** Max replicas at 25; multi-region (5 regions), Redis cache, Azure Front Door with WAF
 
-*Note: Stripe fees are pass-through costs recovered via service fees*  
-**Core Infrastructure Cost (excluding Stripe): $292.25/month**
-
-#### Scenario 2: Medium Scale (10,000 Active Users, 1,000 Bookings/Month)
-
-**Container Deployment Configuration:**
-- **Total Containers:** ~20 containers (average 1.8 replicas per service)
-- **Scaling Configuration:** Mixed scaling based on load patterns
-  * **High-traffic services (2 replicas each):**
-    - api-gateway: 2 replicas (1.0 vCPU, 2.0 GiB total)
-    - search: 2 replicas (0.5 vCPU, 1.0 GiB total)
-    - booking: 2 replicas (0.5 vCPU, 1.0 GiB total)
-    - web-buyer: 2 replicas (0.5 vCPU, 1.0 GiB total)
-    - payment: 2 replicas (0.5 vCPU, 1.0 GiB total)
-  * **Medium-traffic services (1-2 replicas, average 1.5):**
-    - auth: 1-2 replicas (0.375 vCPU avg, 0.75 GiB avg)
-    - pricing: 1-2 replicas (0.375 vCPU avg, 0.75 GiB avg)
-  * **Low-traffic services (1 replica each):**
-    - user: 1 replica (0.25 vCPU, 0.5 GiB)
-    - provider: 1 replica (0.25 vCPU, 0.5 GiB)
-    - agent: 1 replica (0.25 vCPU, 0.5 GiB)
-    - web-provider: 1 replica (0.25 vCPU, 0.5 GiB)
-- **Total Resources:** ~5.4 vCPU, 10.8 GiB memory
-- **Auto-scaling Active:** Services scale between 1-3 replicas based on CPU/memory
-
-| Cost Category | Monthly Cost | Notes |
-|--------------|--------------|-------|
-| **Azure Infrastructure** | | |
-| Container Apps Compute | $405.94 | ~20 containers (1.8 avg replicas × 11 services) |
-| Container Registry (ACR) | $5.55 | Basic SKU + storage |
-| Log Analytics | $0.00 | Still within free tier |
-| Application Insights | $0.00 | Within free tier |
-| Network Egress | $8.00 | ~800 GB/month |
-| **Azure Subtotal** | **$419.49** | |
-| **External Services** | | |
-| MongoDB Atlas M10 | $58.50 | Still sufficient for this scale |
-| CloudAMQP Tiger | $19.00 | 100 connections, 1K msgs/sec |
-| Google Gemini API | $6.75 | ~500 queries/day |
-| Stripe Payment Processing | $996.00 | 1,000 transactions × $24 average |
-| **External Services Subtotal** | **$1,080.25** | |
-| **Total Monthly Cost** | **$1,499.74** | |
-| **Cost Per User** | **$0.150** | Per active user/month |
-| **Cost Per Booking** | **$1.50** | Per successful booking |
-
-**Core Infrastructure Cost (excluding Stripe): $503.74/month**
-
-#### Scenario 3: Large Scale (100,000 Active Users, 10,000 Bookings/Month)
-
-**Container Deployment Configuration:**
-- **Total Containers:** ~30 containers (average 2.7 replicas per service)
-- **Scaling Configuration:** Near-maximum scaling for most services
-  * **Maximum-scaled services (3 replicas each):**
-    - api-gateway: 3 replicas (1.5 vCPU, 3.0 GiB total)
-    - search: 3 replicas (0.75 vCPU, 1.5 GiB total)
-    - booking: 3 replicas (0.75 vCPU, 1.5 GiB total)
-    - payment: 3 replicas (0.75 vCPU, 1.5 GiB total)
-    - web-buyer: 3 replicas (0.75 vCPU, 1.5 GiB total)
-  * **High-scaled services (3 replicas each):**
-    - auth: 3 replicas (0.75 vCPU, 1.5 GiB total)
-    - pricing: 3 replicas (0.75 vCPU, 1.5 GiB total)
-  * **Medium-scaled services (2 replicas each):**
-    - user: 2 replicas (0.5 vCPU, 1.0 GiB total)
-    - provider: 2 replicas (0.5 vCPU, 1.0 GiB total)
-    - agent: 2 replicas (0.5 vCPU, 1.0 GiB total)
-  * **Low-scaled service (1 replica):**
-    - web-provider: 1 replica (0.25 vCPU, 0.5 GiB total)
-- **Total Resources:** ~8.1 vCPU, 16.2 GiB memory
-- **Sustained Load:** Multiple services at maximum scale (3 replicas)
-
-| Cost Category | Monthly Cost | Notes |
-|--------------|--------------|-------|
-| **Azure Infrastructure** | | |
-| Container Apps Compute | $608.90 | ~30 containers (2.7 avg replicas × 11 services) |
-| Container Registry (ACR) | $6.50 | Basic SKU + 6 GB storage |
-| Log Analytics | $15.00 | 7 GB/day (beyond free tier) |
-| Application Insights | $6.00 | 7 GB/month data ingestion |
-| Network Egress | $40.00 | ~4 TB/month |
-| **Azure Subtotal** | **$676.40** | |
-| **External Services** | | |
-| MongoDB Atlas M30 | $225.00 | 8 GB RAM, 40 GB storage, dedicated |
-| CloudAMQP Bunny | $99.00 | 500 connections, 5K msgs/sec |
-| Google Gemini API | $67.50 | ~5,000 queries/day |
-| Stripe Payment Processing | $9,960.00 | 10,000 transactions × $24 average |
-| **External Services Subtotal** | **$10,351.50** | |
-| **Total Monthly Cost** | **$11,027.90** | |
-| **Cost Per User** | **$0.110** | Per active user/month |
-| **Cost Per Booking** | **$1.10** | Per successful booking |
-
-**Core Infrastructure Cost (excluding Stripe): $1,067.90/month**
-
-#### Scenario 4: Very Large Scale (500,000 Active Users, 50,000 Bookings/Month)
-
-**Container Deployment Configuration:**
-- **Total Containers:** ~110 containers (average 10 replicas per service)
-- **Scaling Configuration:** Beyond standard limits, requires increased max replicas
-  * **Critical services (15 replicas each):**
-    - api-gateway: 15 replicas (7.5 vCPU, 15.0 GiB total)
-    - web-buyer: 15 replicas (3.75 vCPU, 7.5 GiB total)
-  * **High-load services (12 replicas each):**
-    - search: 12 replicas (3.0 vCPU, 6.0 GiB total)
-    - booking: 12 replicas (3.0 vCPU, 6.0 GiB total)
-    - payment: 12 replicas (3.0 vCPU, 6.0 GiB total)
-  * **Medium-load services (10 replicas each):**
-    - auth: 10 replicas (2.5 vCPU, 5.0 GiB total)
-    - pricing: 10 replicas (2.5 vCPU, 5.0 GiB total)
-    - user: 10 replicas (2.5 vCPU, 5.0 GiB total)
-  * **Standard services (5-8 replicas each):**
-    - provider: 5 replicas (1.25 vCPU, 2.5 GiB total)
-    - agent: 8 replicas (2.0 vCPU, 4.0 GiB total)
-    - web-provider: 3 replicas (0.75 vCPU, 1.5 GiB total)
-- **Total Resources:** ~33.5 vCPU, 67.0 GiB memory
-- **Configuration Change:** Max replicas increased from 3 to 15 per service
-- **Multi-region:** Secondary region added for load distribution
-
-| Cost Category | Monthly Cost | Notes |
-|--------------|--------------|-------|
-| **Azure Infrastructure** | | |
-| Container Apps Compute | $2,255.20 | ~110 containers (10 avg replicas × 11 services) |
-| Container Registry (ACR) | $8.00 | Basic SKU + 10 GB storage |
-| Log Analytics | $60.00 | 20 GB/day (beyond free tier) |
-| Application Insights | $25.00 | 20 GB/month data ingestion |
-| Network Egress | $150.00 | ~15 TB/month |
-| Load Balancer | $25.00 | Azure Load Balancer Standard |
-| **Azure Subtotal** | **$2,523.20** | |
-| **External Services** | | |
-| MongoDB Atlas M50 | $900.00 | 32 GB RAM, 160 GB storage, dedicated |
-| CloudAMQP Panda | $399.00 | 2,000 connections, 20K msgs/sec |
-| Google Gemini API | $337.50 | ~25,000 queries/day |
-| Stripe Payment Processing | $49,800.00 | 50,000 transactions × $24 average |
-| **External Services Subtotal** | **$51,436.50** | |
-| **Total Monthly Cost** | **$53,959.70** | |
-| **Cost Per User** | **$0.108** | Per active user/month |
-| **Cost Per Booking** | **$1.08** | Per successful booking |
-
-**Core Infrastructure Cost (excluding Stripe): $4,159.70/month**
-
-#### Scenario 5: Enterprise Scale (1,000,000 Active Users, 100,000 Bookings/Month)
-
-**Container Deployment Configuration:**
-- **Total Containers:** ~190 containers (average 17 replicas per service)
-- **Scaling Configuration:** Enterprise-grade horizontal scaling
-  * **Ultra-high-traffic services (25 replicas each):**
-    - api-gateway: 25 replicas (12.5 vCPU, 25.0 GiB total)
-    - web-buyer: 25 replicas (6.25 vCPU, 12.5 GiB total)
-  * **Critical services (20 replicas each):**
-    - search: 20 replicas (5.0 vCPU, 10.0 GiB total)
-    - booking: 20 replicas (5.0 vCPU, 10.0 GiB total)
-    - payment: 20 replicas (5.0 vCPU, 10.0 GiB total)
-  * **High-load services (15 replicas each):**
-    - auth: 15 replicas (3.75 vCPU, 7.5 GiB total)
-    - pricing: 15 replicas (3.75 vCPU, 7.5 GiB total)
-    - user: 15 replicas (3.75 vCPU, 7.5 GiB total)
-  * **Standard services (10-15 replicas):**
-    - provider: 10 replicas (2.5 vCPU, 5.0 GiB total)
-    - agent: 15 replicas (3.75 vCPU, 7.5 GiB total) - AI query handling
-    - web-provider: 5 replicas (1.25 vCPU, 2.5 GiB total)
-- **Total Resources:** ~63.5 vCPU, 127.0 GiB memory
-- **Configuration Changes:** 
-  * Max replicas increased to 25 per service
-  * Multi-region deployment (5 regions: Central India, West India, South India, Mumbai, International)
-  * Redis Cache Premium for session management
-  * Azure Front Door for global load distribution
-  * Database sharding implemented on MongoDB M60
-
-| Cost Category | Monthly Cost | Notes |
-|--------------|--------------|-------|
-| **Azure Infrastructure** | | |
-| Container Apps Compute | $4,284.88 | ~190 containers (17 avg replicas × 11 services) |
-| Container Registry (ACR) | $12.00 | Basic SKU + 15 GB storage |
-| Log Analytics | $120.00 | 40 GB/day (enterprise data volume) |
-| Application Insights | $50.00 | 40 GB/month data ingestion |
-| Network Egress | $300.00 | ~30 TB/month |
-| Load Balancer | $50.00 | Azure Load Balancer Standard with rules |
-| Azure Front Door | $65.00 | Global CDN with WAF |
-| **Azure Subtotal** | **$4,881.88** | |
-| **External Services** | | |
-| MongoDB Atlas M60 | $1,800.00 | 64 GB RAM, 320 GB storage, multi-region |
-| CloudAMQP Lion | $999.00 | 5,000 connections, 50K msgs/sec |
-| Google Gemini API | $675.00 | ~50,000 queries/day |
-| Redis Cache (Premium P1) | $250.00 | 6 GB cache, high availability |
-| Stripe Payment Processing | $99,600.00 | 100,000 transactions × $24 average |
-| **External Services Subtotal** | **$103,324.00** | |
-| **Total Monthly Cost** | **$108,205.88** | |
-| **Cost Per User** | **$0.108** | Per active user/month |
-| **Cost Per Booking** | **$1.08** | Per successful booking |
-
-**Core Infrastructure Cost (excluding Stripe): $8,605.88/month**
-
-**Key Insights at Enterprise Scale:**
-- **Multi-Region Deployment:** Required for disaster recovery and latency optimization
-- **Redis Cache:** Essential for reducing database load and improving response times (caching user sessions, train data)
-- **CDN with WAF:** Azure Front Door provides global content delivery and security
-- **Database Sharding:** MongoDB M60 supports horizontal sharding for data distribution across nodes
-- **Message Queue Clustering:** CloudAMQP Lion enables queue replication and high availability
-- **Container Distribution:** 190 containers distributed across 5 regions (38 containers per region average)
-- **Cost Efficiency:** Despite 1,000x user growth (1K → 1M), infrastructure cost only increases 29.4x ($292 → $8,606)
-- **Message Queue Clustering:** CloudAMQP Lion enables queue replication and HA
-- **Cost Efficiency:** Cost per user remains stable at $0.10-0.11 (excluding Stripe)
-- **Economies of Scale:** Infrastructure costs grow at ~40% rate while user base grows 10x
+**Key Infrastructure Milestones:**
+- **At 10K:** Upgrade to CloudAMQP Tiger ($19/month)
+- **At 100K:** Upgrade to MongoDB M30 ($225/month), CloudAMQP Bunny ($99/month)
+- **At 500K:** Multi-region deployment, MongoDB M50 ($900/month), increased max replicas to 15
+- **At 1M:** Enterprise features (Redis $250/month, Front Door $65/month), MongoDB M60 ($1,800/month), 5-region deployment
 
 ### 3.2 Annual Cost Projection
 
@@ -734,273 +540,66 @@ Profit Margin: 876% ROI on infrastructure investment
 
 ## 4. Resource Scaling Strategy
 
-### 4.1 Auto-Scaling Mechanics Explained
+### 4.1 Auto-Scaling Configuration
 
-**How Azure Container Apps Auto-Scaling Works:**
+**Azure Container Apps Auto-Scaling Parameters:**
+- **Minimum Replicas:** 1 (always-on, no cold starts)
+- **Maximum Replicas:** 3-25 (adjustable based on scale)
+- **Scale-out Trigger:** CPU > 70% OR Memory > 80%
+- **Scale-in Trigger:** CPU < 40% AND Memory < 50% (5-minute cooldown)
+- **Response Time:** 30 seconds to add replica, 5 minutes to remove
 
-Azure Container Apps automatically adjusts the number of container replicas based on defined rules and metrics. Our configuration uses the following scaling behavior:
-
-**Scaling Parameters:**
-- **Minimum Replicas:** 1 (always at least 1 container running per service)
-- **Maximum Replicas:** 3 (current configuration, can be increased for higher loads)
-- **Scale-out Trigger:** CPU utilization > 70% OR Memory utilization > 80%
-- **Scale-out Time:** ~30 seconds (time to add a new replica)
-- **Scale-in Trigger:** CPU utilization < 40% AND Memory utilization < 50% for 5 minutes
-- **Scale-in Time:** ~5 minutes (cooldown period before removing a replica)
-
-**Scaling Example for a Single Service:**
-
-```
-Initial State: booking service with 1 replica
-├─ 0.25 vCPU allocated, 0.5 GiB memory
-├─ Cost: ($62.21 × 0.25) + ($6.48 × 0.5) = $18.79/month
-
-Traffic Increase Scenario:
-├─ Incoming booking requests increase
-├─ CPU usage reaches 75% (exceeds 70% threshold)
-├─ Azure automatically triggers scale-out
-├─ New replica added within 30 seconds
-
-After Scale-out: booking service with 2 replicas
-├─ 0.50 vCPU total (0.25 × 2), 1.0 GiB memory total
-├─ Cost: ($62.21 × 0.50) + ($6.48 × 1.0) = $37.59/month
-├─ Load distributed: ~37.5% CPU per replica
-
-Further Traffic Increase:
-├─ Load continues to grow, CPU > 70% again
-├─ Third replica added
-
-Maximum Scale: booking service with 3 replicas
-├─ 0.75 vCPU total (0.25 × 3), 1.5 GiB memory total
-├─ Cost: ($62.21 × 0.75) + ($6.48 × 1.5) = $56.38/month
-├─ Load distributed: ~25% CPU per replica
-```
-
-**Cost Impact of Scaling:**
-
-When a service scales from 1 to 2 replicas:
-- **Resource Usage:** Doubles (2× vCPU, 2× memory)
-- **Cost:** Doubles (linear cost increase)
-- **Capacity:** Typically 1.8-2× throughput (not perfectly linear due to load balancing overhead)
-
-**System-Wide Scaling Example (1K → 10K users):**
-
-```
-At 1K Users (Baseline - 11 containers):
-├─ All services: 1 replica each
-├─ Total: 3.0 vCPU, 6.0 GiB memory
-├─ Cost: $225.52/month
-
-At 10K Users (Mixed Scaling - 20 containers):
-├─ High-traffic services scale to 2 replicas:
-│   ├─ api-gateway: 1 → 2 replicas (+0.5 vCPU, +1.0 GiB)
-│   ├─ search: 1 → 2 replicas (+0.25 vCPU, +0.5 GiB)
-│   ├─ booking: 1 → 2 replicas (+0.25 vCPU, +0.5 GiB)
-│   ├─ payment: 1 → 2 replicas (+0.25 vCPU, +0.5 GiB)
-│   └─ web-buyer: 1 → 2 replicas (+0.25 vCPU, +0.5 GiB)
-├─ Medium-traffic services scale to 1-2 replicas (average 1.5)
-├─ Low-traffic services remain at 1 replica
-├─ Total: ~5.4 vCPU, 10.8 GiB memory (1.8× increase)
-├─ Cost: $405.94/month (1.8× increase)
-```
+**Cost Formula:** `Monthly Cost = (vCPU × $62.21 × Replicas) + (Memory_GiB × $6.48 × Replicas)`
+- Per vCPU-month: $62.21 ($0.000024/second × 2,592,000 seconds)
+- Per GiB-month: $6.48 ($0.0000025/second × 2,592,000 seconds)
 
 **Scaling Decision Matrix:**
 
-| User Load | Typical Replica Distribution | Total Containers | Total Resources | Monthly Cost |
-|-----------|------------------------------|------------------|-----------------|--------------|
-| 1K users | 11 × 1 replica | 11 | 3.0 vCPU, 6.0 GiB | $225.52 |
-| 5K users | 5 services × 2 + 6 × 1 | 16 | 4.5 vCPU, 9.0 GiB | $338.28 |
-| 10K users | 5 × 2 + 4 × 1.5 + 2 × 1 | 20 | 5.4 vCPU, 10.8 GiB | $405.94 |
-| 50K users | 7 × 3 + 4 × 2 | 29 | 8.0 vCPU, 16.0 GiB | $601.85 |
-| 100K users | 7 × 3 + 3 × 2 + 1 × 1 | 30 | 8.1 vCPU, 16.2 GiB | $608.90 |
+| User Scale | Replica Pattern | Total Containers | Resources | Compute Cost |
+|-----------|----------------|------------------|-----------|--------------|
+| 1K | All at min (1) | 11 | 3.0 vCPU, 6.0 GiB | $225.52 |
+| 10K | Mixed (avg 1.8) | 20 | 5.4 vCPU, 10.8 GiB | $405.94 |
+| 100K | Near-max (avg 2.7) | 30 | 8.1 vCPU, 16.2 GiB | $608.90 |
+| 500K | High (avg 10) | 110 | 33.5 vCPU, 67.0 GiB | $2,255.20 |
+| 1M | Enterprise (avg 17) | 190 | 63.5 vCPU, 127.0 GiB | $4,284.88 |
 
-### 4.2 Horizontal Auto-Scaling Rules
+### 4.2 Service-Specific Scaling Behavior
 
-**Current Configuration:**
-- Minimum Replicas: 1 (all services always available)
-- Maximum Replicas: 3 (handles peak load at current configuration)
-- Scaling Trigger: CPU > 70% or Memory > 80%
-- Scale-out Time: 30 seconds
-- Scale-in Time: 5 minutes (cooldown period)
+| Service | Traffic Pattern | 1K Users | 10K Users | 100K Users | Rationale |
+|---------|----------------|----------|-----------|------------|-----------|
+| api-gateway | High | 1 | 2 | 3 | Entry point, authentication |
+| search, booking, payment, web-buyer | High | 1 | 2 | 3 | High request volume |
+| auth, pricing | Medium | 1 | 1-2 | 3 | Moderate load, CPU-intensive |
+| user, provider, agent | Low | 1 | 1 | 2 | Admin/support functions |
+| web-provider | Very Low | 1 | 1 | 1-2 | Admin dashboard only |
 
-**Scaling Behavior by Service:**
-
-| Service | Baseline | Normal Load (10K users) | Peak Load (100K users) | Rationale |
-|---------|----------|-------------------------|------------------------|-----------|
-| api-gateway | 1 | 2 | 3 | Entry point, high traffic, authentication |
-| auth | 1 | 1-2 | 3 | Session validation, moderate load |
-| user | 1 | 1 | 2 | Profile updates, low frequency |
-| provider | 1 | 1 | 2 | Admin operations, low frequency |
-| search | 1 | 2 | 3 | High query volume, database-intensive |
-| pricing | 1 | 1-2 | 3 | Calculation intensive, caching helps |
-| payment | 1 | 2 | 3 | Critical path, transaction processing |
-| booking | 1 | 2 | 3 | Queue processing, high concurrency |
-| agent | 1 | 1 | 2 | AI queries, rate limited by external API |
-| web-buyer | 1 | 2 | 3 | User-facing, high traffic, static files |
-| web-provider | 1 | 1 | 1-2 | Admin interface, low traffic |
-
-**When Maximum Replicas (3) Are Insufficient:**
-
-For loads beyond 100K users, the maximum replica count must be increased:
-- **100K-500K users:** Increase max replicas to 10-15 per service
-- **500K-1M users:** Increase max replicas to 15-25 per service
-- **Configuration change required:** Update Container App scaling rules via Azure Portal or CLI
-
+**Beyond 100K Users:** Increase max replicas via Azure CLI:
 ```bash
-# Example: Increasing max replicas for api-gateway
-az containerapp update \
-  --name api-gateway \
-  --resource-group mern-micro-rg \
-  --min-replicas 1 \
-  --max-replicas 25
+az containerapp update --name <service> --resource-group mern-micro-rg --max-replicas 25
 ```
 
 ### 4.3 Cost Optimization Strategies
 
-**Implemented:**
-1. **Consumption-based pricing:** Pay only for actual usage (per-second billing)
-2. **Minimum replicas set to 1:** No cold starts, optimal UX, reasonable cost
-3. **Shared Container Apps Environment:** Reduced overhead ($0 environment cost)
-4. **Basic SKU for ACR:** Sufficient for current needs ($5/month vs $20+ for Standard)
-5. **Free tier utilization for monitoring:** Log Analytics (5 GB/day), App Insights (5 GB/month)
-6. **Right-sized containers:** 0.25 vCPU sufficient for most services (api-gateway at 0.5 vCPU)
-7. **Alpine Linux base images:** Smaller image sizes (150 MB vs 500+ MB for full Node images)
-8. **Gzip compression:** Reduced network egress costs by ~70%
+**Currently Implemented:**
+1. Consumption-based pricing (per-second billing)
+2. Alpine Linux base images (150 MB vs 500+ MB)
+3. Gzip compression (~70% bandwidth reduction)
+4. Free tier utilization (Log Analytics 5 GB/day, App Insights 5 GB/month)
+5. Basic ACR SKU ($5/month vs $20+ Standard)
+6. Right-sized containers (0.25 vCPU sufficient for most services)
 
-**Cost Calculation Examples:**
+**Potential Optimizations and Savings (at 100K users):**
 
-**Example 1: Single Service Cost (booking service at minimum scale)**
-```
-Configuration: 1 replica, 0.25 vCPU, 0.5 GiB memory, 24/7 operation
+| Optimization | Implementation | Annual Savings | Timeline |
+|--------------|----------------|----------------|----------|
+| Azure Reserved Capacity (1-year) | 17% discount on compute | $1,242 | Month 4 |
+| Azure Reserved Capacity (3-year) | 40% discount on compute | $2,923 | Month 6 |
+| Redis Caching Layer | Reduce DB load 30% | $300 | Month 6 |
+| Azure CDN | Reduce egress 40% | $200 | Month 3 |
+| Off-peak Scaling | Scale down 2-6 AM IST | $400 | Month 9 |
+| **Combined Potential** | | **~$3,100** | Year 1 |
 
-vCPU cost = 0.25 × $0.000024/sec × 2,592,000 sec/month
-          = 0.25 × $62.21
-          = $15.55/month
 
-Memory cost = 0.5 × $0.0000025/sec × 2,592,000 sec/month
-            = 0.5 × $6.48
-            = $3.24/month
-
-Total: $15.55 + $3.24 = $18.79/month per replica
-```
-
-**Example 2: Scaling Cost Impact**
-```
-When booking service scales from 1 to 2 replicas:
-├─ Before: $18.79/month (1 replica)
-├─ After: $37.59/month (2 replicas)
-├─ Additional cost: $18.79/month
-└─ Cost increase: 100% (linear scaling)
-
-When all 11 services scale from 1 to 2 replicas:
-├─ Before: $225.52/month (11 replicas total)
-├─ After: $451.04/month (22 replicas total)
-├─ Additional cost: $225.52/month
-└─ Cost increase: 100% for 2× capacity
-```
-
-**Example 3: Partial Scaling (realistic scenario)**
-```
-Scenario: 5 services scale to 2 replicas, 6 remain at 1 replica
-
-High-traffic services (scale to 2):
-├─ api-gateway: 2 × ($31.11 + $6.48) = $75.18
-├─ search: 2 × $18.79 = $37.59
-├─ booking: 2 × $18.79 = $37.59
-├─ payment: 2 × $18.79 = $37.59
-└─ web-buyer: 2 × $18.79 = $37.59
-Subtotal (high-traffic): $225.54
-
-Low-traffic services (remain at 1):
-├─ 6 services × $18.79 = $112.74
-Subtotal (low-traffic): $112.74
-
-Total: $225.54 + $112.74 = $338.28/month
-Savings vs full 2× scaling: $451.04 - $338.28 = $112.76/month (25% savings)
-```
-
-**Potential Optimizations:**
-1. **Reserved Capacity:** Azure Savings Plans (1-year: 17% discount, 3-year: 40% discount)
-2. **Right-sizing:** Monitor actual CPU/memory usage and adjust allocations quarterly
-3. **Scheduling:** Scale down non-critical services during off-peak hours (2 AM - 6 AM IST)
-4. **Caching:** Implement Redis cache for frequently accessed data (reduces compute by ~30%)
-5. **CDN:** Use Azure CDN for static frontend assets (reduces egress costs by ~40%)
-6. **Database Optimization:** Implement query caching and connection pooling optimization
-7. **Spot Instances:** Not available for Container Apps, but can reduce costs by ~70-90% if migrated to AKS
-
-**Potential Annual Savings (at 100K users scale):**
-```
-Current Annual Cost: $608.90 × 12 = $7,306.80
-With 1-year Reserved Capacity (17% discount): $6,064.64 (saves $1,242.16)
-With 3-year Reserved Capacity (40% discount): $4,384.08 (saves $2,922.72)
-With CDN and Caching (estimated 20% reduction): $5,845.44 (saves $1,461.36)
-Combined Optimizations (Reserved + CDN + Cache): ~$4,200/year (saves $3,107)
-```
-
-### 4.4 Pricing Validation and Formula Reference
-
-**Core Pricing Formula:**
-
-For any Container Apps deployment, use this formula to calculate monthly costs:
-
-```
-Monthly Cost = (vCPU × $62.21 × Replicas) + (Memory_GiB × $6.48 × Replicas)
-
-Where:
-- vCPU = CPU cores allocated per replica
-- $62.21 = Monthly cost per vCPU ($0.000024/sec × 2,592,000 sec/month)
-- Memory_GiB = RAM allocated per replica
-- $6.48 = Monthly cost per GiB ($0.0000025/sec × 2,592,000 sec/month)
-- Replicas = Number of container instances running
-```
-
-**Example Calculations:**
-
-**Single Service (auth at baseline):**
-```
-Configuration: 1 replica, 0.25 vCPU, 0.5 GiB
-Cost = (0.25 × $62.21 × 1) + (0.5 × $6.48 × 1)
-     = $15.55 + $3.24
-     = $18.79/month
-```
-
-**Single Service (auth scaled to 3 replicas):**
-```
-Configuration: 3 replicas, 0.25 vCPU, 0.5 GiB each
-Cost = (0.25 × $62.21 × 3) + (0.5 × $6.48 × 3)
-     = $46.66 + $9.72
-     = $56.38/month
-```
-
-**Full System (11 services at baseline):**
-```
-api-gateway: (0.5 × $62.21 × 1) + (1.0 × $6.48 × 1) = $37.59
-10 other services: 10 × [(0.25 × $62.21 × 1) + (0.5 × $6.48 × 1)]
-                 = 10 × $18.79
-                 = $187.90
-Total: $37.59 + $187.90 = $225.49 ≈ $225.52/month
-```
-
-**Verification Table:**
-
-| Configuration | vCPU | Memory | Replicas | Monthly Cost | Calculation |
-|--------------|------|--------|----------|--------------|-------------|
-| 1 service (0.25/0.5) × 1 | 0.25 | 0.5 GiB | 1 | $18.79 | (0.25×62.21×1)+(0.5×6.48×1) |
-| 1 service (0.25/0.5) × 2 | 0.50 | 1.0 GiB | 2 | $37.59 | (0.25×62.21×2)+(0.5×6.48×2) |
-| 1 service (0.25/0.5) × 3 | 0.75 | 1.5 GiB | 3 | $56.38 | (0.25×62.21×3)+(0.5×6.48×3) |
-| api-gateway × 1 | 0.50 | 1.0 GiB | 1 | $37.59 | (0.5×62.21×1)+(1.0×6.48×1) |
-| api-gateway × 2 | 1.00 | 2.0 GiB | 2 | $75.18 | (0.5×62.21×2)+(1.0×6.48×2) |
-| api-gateway × 3 | 1.50 | 3.0 GiB | 3 | $112.77 | (0.5×62.21×3)+(1.0×6.48×3) |
-| All 11 services × 1 | 3.0 | 6.0 GiB | 11 | $225.52 | See full calculation above |
-| All 11 services × 2 | 6.0 | 12.0 GiB | 22 | $451.04 | $225.52 × 2 |
-| All 11 services × 3 | 9.0 | 18.0 GiB | 33 | $676.56 | $225.52 × 3 |
-
-**Important Notes:**
-1. **Per-second billing:** Azure charges per second, but we calculate monthly for planning
-2. **No partial replicas:** Replicas are always whole numbers (can't have 0.5 replicas)
-3. **Rounding:** Minor rounding differences (<$0.10) due to decimal precision
-4. **Actual usage:** Azure bills for actual seconds running (deployment time, scaling events add small costs)
-5. **Free tier:** First 2 million HTTP requests are free ($0 for request costs at our scale)
 
 ---
 
@@ -1138,233 +737,45 @@ Total: $37.59 + $187.90 = $225.49 ≈ $225.52/month
 
 ---
 
-## 6. Service-Specific Cost Analysis
+## 6. Service-Specific Analysis (Key Services)
 
-### 6.1 MongoDB Atlas (Database Service)
+### 6.1 Critical Path Services
 
-**Current Configuration:**
-- Tier: M10 Shared Cluster
-- RAM: 2 GB
-- Storage: 10 GB (expandable to 16 GB)
-- Region: Mumbai (AWS ap-south-1)
-- Backup: Continuous backup and point-in-time recovery included
+| Service | Resources | Key Function | Performance | Scaling Notes |
+|---------|-----------|--------------|-------------|---------------|
+| **api-gateway** | 0.5 vCPU, 1.0 GiB | Request routing, JWT validation, rate limiting | <300ms response | High-traffic, scales to 3 replicas |
+| **booking** | 0.25 vCPU, 0.5 GiB | Booking orchestration, queue processing, idempotency | 2-3s creation time | Critical path, 3 PM2 workers |
+| **payment** | 0.25 vCPU, 0.5 GiB | Stripe integration, payment intents | 3-5s processing | Scales with transaction volume |
+| **search** | 0.25 vCPU, 0.5 GiB | Train search, route filtering | <200ms queries | Database-intensive, needs indexing |
 
-**Cost Breakdown:**
-```
-Base M10 Cluster: $57.00/month
-Data Transfer Out: $1.50/month (10 GB free, then $0.15/GB)
-Total MongoDB Atlas: $58.50/month
-```
+### 6.2 External Service Dependencies
 
-**Performance Characteristics:**
-- Maximum Connections: 1,500
-- IOPS: 3,000 (burstable to 3,500)
-- Storage Type: SSD-backed
-- Replication: 3-node replica set (automatic failover)
+**MongoDB Atlas Scaling Path:**
+| Tier | RAM | Storage | Price | User Scale | Connections |
+|------|-----|---------|-------|------------|-------------|
+| M10 (Current) | 2 GB | 10 GB | $58.50 | 1K-10K | 1,500 |
+| M30 | 8 GB | 40 GB | $225.00 | 25K-100K | 3,000 |
+| M50 | 32 GB | 160 GB | $900.00 | 250K-500K | 10,000 |
+| M60 | 64 GB | 320 GB | $1,800.00 | 500K-1M | 20,000 |
 
-**Estimated Database Operations (1K users):**
-- Read Operations: 10,000/day (searches, profile loads)
-- Write Operations: 500/day (bookings, updates)
-- Average Query Time: <10ms (with proper indexing)
-- Connection Pool Size: 50-100 connections
+**CloudAMQP Scaling Path:**
+| Plan | Connections | Throughput | Price | User Scale |
+|------|-------------|------------|-------|------------|
+| Lemur (Current) | 20 | Low | Free | <1K |
+| Tiger | 100 | 1K msgs/sec | $19.00 | 1K-10K |
+| Bunny | 500 | 5K msgs/sec | $99.00 | 10K-100K |
+| Panda | 2,000 | 20K msgs/sec | $399.00 | 250K-500K |
+| Lion | 5,000 | 50K msgs/sec | $999.00 | 500K-1M |
 
-**Scaling Triggers:**
-- Upgrade to M20 when: Database > 8 GB or connections > 1,000
-- Upgrade to M30 when: Users > 25K or peak connections > 2,000
-- Upgrade to M40 when: Users > 100K or database > 30 GB
+### 6.3 AI Agent (Gemini Integration)
 
-### 6.2 CloudAMQP (RabbitMQ Message Queue)
+**Cost by Scale:**
+- 1K users: $0.68/month (~50 queries/day, free tier)
+- 10K users: $6.75/month (~500 queries/day)
+- 100K users: $67.50/month (~5,000 queries/day)
+- Token usage: 1,000 input + 500 output average
 
-**Current Configuration:**
-- Plan: Lemur (Free tier)
-- Max Connections: 20
-- Max Queues: 100
-- Region: AWS ap-south-1 (Mumbai)
-
-**Production Recommendation: Tiger Plan**
-- Price: $19.00/month
-- Max Connections: 100
-- Message Throughput: 1,000 msgs/second
-- Max Queues: Unlimited
-- Storage: 1 GB message storage
-
-**Cost Breakdown:**
-```
-Base Tiger Plan: $19.00/month
-Message Volume: ~500K messages/month
-Within Plan Limits: Yes
-Additional Charges: $0/month
-
-Total CloudAMQP: $19.00/month
-```
-
-**Queue Architecture:**
-- `booking_queue`: Booking creation requests
-- `payment_queue`: Payment processing events
-- `notification_queue`: Email/SMS notifications
-- `priority_queue`: High-priority operations
-
-**Performance Metrics:**
-- Message Processing Time: <100ms average
-- Queue Depth: <1,000 messages under normal load
-- Consumer Count: 3-5 workers per queue
-- Message Persistence: Disk-backed for durability
-
-**Scaling Triggers:**
-- Upgrade to Bunny ($99/month) when: Connections > 80 or throughput > 800 msgs/sec
-- Upgrade to Rabbit ($199/month) when: Connections > 400 or throughput > 4,000 msgs/sec
-
-### 6.3 API Gateway Service
-
-**Resource Allocation:**
-- vCPU: 0.5 cores
-- Memory: 1.0 GiB
-- Replicas: 1-3
-
-**Function:**
-- Request routing to 9 backend microservices
-- JWT token validation (Redis-backed sessions)
-- Rate limiting (100 requests/minute per user)
-- CORS handling and security headers
-
-**Cost Breakdown:**
-```
-Compute:
-  Minimum (1 replica): $1.044/month
-  Average (2 replicas): $2.088/month
-  Maximum (3 replicas): $3.132/month
-
-Traffic (10K users):
-  Requests: 500K requests/month
-  HTTP Charges: (500K - 2M free) = $0/month (within free tier)
-  Bandwidth: ~50 GB egress = $4.00/month
-  
-Total API Gateway Cost: $5.04 - $7.13/month
-```
-
-### 6.4 Booking Service (Critical Path)
-
-**Resource Allocation:**
-- vCPU: 0.25 cores
-- Memory: 0.5 GiB
-- Replicas: 1-3
-- Workers: 3 PM2 workers per container
-
-**Function:**
-- Booking orchestration and state management
-- RabbitMQ queue publishing/consuming
-- Payment integration coordination
-- MongoDB change stream listener
-- Idempotency enforcement (prevents double booking)
-
-**Integration Points:**
-- MongoDB Atlas: Booking collection with TTL indexes
-- CloudAMQP: Producer and consumer for booking_queue
-- Stripe API: Payment intent creation
-- Redis: Distributed locks (if implemented)
-
-**Cost Breakdown:**
-```
-Compute: $0.522 - $1.566/month
-Queue Operations: Included in CloudAMQP
-Database Operations: Included in MongoDB Atlas
-
-Total Booking Service: $0.52 - $1.57/month
-```
-
-**Performance Metrics:**
-- Booking Creation Time: 2-3 seconds (including queue)
-- Payment Processing: 3-5 seconds (Stripe API latency)
-- Queue Throughput: 100 bookings/minute sustained
-- Idempotency Window: 24 hours (duplicate detection)
-
-**Scaling Behavior:**
-- At 1K users (100 bookings/month): 1 replica sufficient
-- At 10K users (1,000 bookings/month): 2 replicas recommended
-- At 100K users (10,000 bookings/month): 3 replicas + queue optimization
-
-### 6.5 AI Agent Service (Gemini Integration)
-
-**Resource Allocation:**
-- vCPU: 0.25 cores
-- Memory: 0.5 GiB
-- Replicas: 1-2
-
-**External API Costs (by scale):**
-- 1K users: $0.68/month (within free tier)
-- 10K users: $6.75/month (15,000 queries)
-- 100K users: $67.50/month (150,000 queries)
-
-**Function:**
-- Natural language query processing
-- Train search intent extraction
-- Booking assistance and guidance
-- Context-aware conversation handling
-- Function calling for train operations
-
-**Integration Points:**
-- Google Gemini 2.5 Flash API
-- Search service (train queries)
-- Booking service (booking creation)
-- User service (profile context)
-
-**Cost Breakdown (10K users):**
-```
-Compute: $0.522 - $1.044/month (1-2 replicas)
-Gemini API: $6.75/month (15,000 queries)
-Total AI Agent: $7.27 - $7.79/month
-```
-
-**Performance Metrics:**
-- Average Response Time: 2-4 seconds
-- Query Success Rate: 85-90%
-- Token Usage: 1,000 input + 500 output tokens average
-- Rate Limit: 15 queries/minute (free tier)
-- Conversion Rate: 15% of AI interactions lead to bookings
-
-**ROI Analysis:**
-```
-Cost per AI Interaction: $6.75 / 15,000 = $0.00045
-Estimated Revenue Impact: 15% conversion improvement
-Break-even: >50 daily active AI users
-```
-
-### 6.6 Frontend Services (React/Vite + Nginx)
-
-**Combined Resource Allocation:**
-- web-buyer: 0.25 vCPU, 0.5 GiB (customer-facing)
-- web-provider: 0.25 vCPU, 0.5 GiB (admin dashboard)
-
-**Deployment Stack:**
-- Build Tool: Vite (optimized production builds)
-- Web Server: Nginx 1.28.0 (static file serving)
-- Compression: Gzip enabled (reduces bandwidth by 70%)
-- Caching: Aggressive browser caching for static assets
-- CDN: Optional Azure CDN for improved performance
-
-**Cost Breakdown:**
-```
-Compute (both services): $1.044 - $3.132/month
-Bandwidth (10K users):
-  web-buyer: ~100 GB/month = $8.00
-  web-provider: ~10 GB/month = $0.80
-  
-Optional CDN: $5/month base + $0.081/GB transfer
-Total Frontend: $9.88 - $11.96/month
-```
-
-**Performance Characteristics:**
-- Initial Load Time: <2 seconds (cached)
-- Time to Interactive: <3 seconds
-- Lighthouse Score: 90-95
-- Bundle Size: web-buyer ~500 KB, web-provider ~450 KB (gzipped)
-- Assets: Images, fonts cached for 1 year
-
-**Scaling Behavior:**
-- Static assets served from Nginx (no backend calls)
-- Can handle 1,000 req/sec per replica
-- Horizontal scaling for high traffic (festivals, promotions)
-- CDN recommended at >50K users for cost optimization
+**ROI:** 15% conversion improvement, break-even at >50 daily active users
 
 ---
 
@@ -1909,769 +1320,124 @@ AppRequests
 
 ---
 
-## 16. Technology Stack and Dependencies
+## 16. Technology Stack Summary
 
-### 16.1 Backend Technology Stack
+**Backend:** Node.js v20 (Alpine), Express.js, Mongoose, amqplib, Stripe SDK, Gemini AI SDK, JWT, PM2
+**Frontend:** React 18.3.1, Vite 6.x, Material-UI 6.x, React Router 7.x, Axios, Nginx 1.28.0
+**Infrastructure:** Azure Container Apps, ACR Basic, Application Insights, Log Analytics
+**External:** MongoDB Atlas, CloudAMQP, Stripe, Google Gemini API
+**DevOps:** Docker 24.x (Alpine images ~150MB), Git/GitHub, Jest, JMeter
 
-**Runtime Environment:**
-- Node.js: v20 LTS (Alpine-based containers)
-- Runtime Size: ~50 MB per container (Alpine optimization)
+**All dependencies use permissive licenses (MIT, Apache 2.0, BSD). Docker images optimized with Alpine Linux base.**
 
-**Core Framework and Libraries:**
+## 17. Resource Allocation Summary
 
-| Category | Technology | Version | Purpose | License |
-|----------|-----------|---------|---------|---------|
-| Web Framework | Express.js | 5.1.0 | HTTP server, routing | MIT |
-| Database ODM | Mongoose | 8.18.2+ | MongoDB object modeling | MIT |
-| Message Queue | amqplib | 0.10.9 | RabbitMQ client | MIT |
-| Authentication | jsonwebtoken | 9.0.2 | JWT token management | MIT |
-| Payment Gateway | Stripe SDK | 19.0.0 | Payment processing | MIT |
-| AI Integration | @google/generative-ai | 0.24.1 | Gemini API client | Apache 2.0 |
-| Validation | express-validator | 7.2.1 | Input validation | MIT |
-| Validation | Joi | 18.0.1 | Schema validation | BSD-3-Clause |
-| HTTP Client | Axios | 1.12.2 | Service-to-service calls | MIT |
-| Cache Client | Redis | 5.8.3 | In-memory caching | MIT |
-| Logging | Morgan | 1.10.1 | HTTP request logging | MIT |
-| Environment | dotenv | 17.2.3 | Configuration management | BSD-2-Clause |
-| Rate Limiting | express-rate-limit | 8.1.0 | API throttling | MIT |
-| Process Manager | PM2 | (via ecosystem) | Multi-process booking worker | AGPL-3.0 |
+**Service Resources (11 Microservices):**
+- api-gateway: 0.5 vCPU, 1.0 GiB (entry point, 16.7% of baseline)
+- All others: 0.25 vCPU, 0.5 GiB each (8.3% of baseline each)
+- **Total Baseline:** 3.0 vCPU, 6.0 GiB | **Max (3 replicas):** 9.0 vCPU, 18.0 GiB
 
-**Total Backend Dependencies:** ~180 packages (including transitive dependencies)
-**Total Package Size:** ~85 MB per service (node_modules)
-**Docker Image Size:** 150-200 MB per service (optimized Alpine builds)
+**Database (MongoDB - 10K users):**
+- Collections: users, providers, trains, schedules, bookings, sessions, conversations
+- Size: ~250 MB (10K users) → 2.5 GB (100K users) → 25 GB (1M users)
+- Indexes: Compound (from, to, date), TTL (sessions 30d), Unique (email, booking IDs)
 
-### 16.2 Frontend Technology Stack
+**Message Queue (RabbitMQ - 10K users):**
+- Queues: booking_queue, payment_queue, notification_queue, priority_queue
+- Volume: ~4,100 msgs/day, ~8 MB/day
+- Peak: <1,000 msgs queue depth, 10-20 msgs/sec
 
-**Build Tool and Framework:**
-- React: 18.3.1 (UI library)
-- Vite: 6.x (build tool, dev server)
-- Material-UI (MUI): 6.x (component library)
+**Network (10K users):**
+- Ingress: ~2.6 GB/month | Egress: ~41.5 GB/month
+- Cost: $2.92/month (first 5 GB free)
 
-**Key Frontend Libraries:**
-
-| Category | Technology | Version | Purpose | License |
-|----------|-----------|---------|---------|---------|
-| UI Framework | React | 18.3.1 | Component-based UI | MIT |
-| Build Tool | Vite | 6.x | Fast bundling, HMR | MIT |
-| Component Library | @mui/material | 6.x | Pre-built UI components | MIT |
-| Routing | React Router | 7.x | Client-side routing | MIT |
-| State Management | React Context API | (built-in) | Global state | - |
-| HTTP Client | Axios | 1.12.2 | API communication | MIT |
-| Payment UI | @stripe/react-stripe-js | Latest | Stripe integration | MIT |
-| Icons | @mui/icons-material | 6.x | Icon library | MIT |
-| Forms | React Hook Form | (if used) | Form management | MIT |
-
-**Web Server:**
-- Nginx: 1.28.0 (production static file serving)
-- Configuration: Gzip compression, browser caching, SPA fallback
-
-**Production Build Characteristics:**
-- Bundle Size (web-buyer): ~500 KB (gzipped)
-- Bundle Size (web-provider): ~450 KB (gzipped)
-- Initial Load Time: <2 seconds
-- Code Splitting: Enabled (route-based)
-- Tree Shaking: Enabled
-- Minification: Terser (ES6+)
-
-### 16.3 Infrastructure and DevOps
-
-**Container Runtime:**
-- Docker: Engine 24.x
-- Base Images: node:20-alpine, nginx:1.28.0-alpine
-- Multi-stage Builds: Yes (build + production)
-
-**Orchestration and Deployment:**
-- Azure Container Apps: Consumption plan
-- Azure Container Registry: Basic SKU
-- Docker Compose: v3.8 (local development)
-- Health Checks: Wget-based HTTP probes
-
-**Monitoring and Observability:**
-- Azure Application Insights: APM and tracing
-- Azure Log Analytics: Centralized logging
-- Azure Monitor: Metrics and alerts
-- Custom Metrics: KQL-based queries
-
-**CI/CD Pipeline (Recommended):**
-- Version Control: Git (GitHub)
-- Build: Docker multi-stage builds
-- Registry: Azure ACR push/pull
-- Deployment: Azure CLI manual (future: GitHub Actions)
-- Testing: Jest (unit), Apache JMeter (load)
-
-### 16.4 External Service Integrations
-
-**Database:**
-- MongoDB Atlas: Managed MongoDB cluster
-- Driver: Mongoose ORM
-- Connection Pooling: Enabled (max 100 connections per service)
-- Indexes: Compound indexes for search optimization
-- Change Streams: Used for booking listener
-
-**Message Queue:**
-- CloudAMQP: Managed RabbitMQ
-- Client: amqplib (AMQP 0.9.1 protocol)
-- Queue Pattern: Work queues with acknowledgments
-- Persistence: Durable queues and messages
-- Retry Logic: Dead letter exchanges
-
-**Payment Gateway:**
-- Stripe: Payment Intent API
-- Webhook: Stripe CLI (development), Stripe Dashboard (production)
-- Security: Webhook signature verification
-- Idempotency: Idempotency keys for duplicate prevention
-
-**AI Service:**
-- Google Gemini API: 2.5 Flash model
-- Client: @google/generative-ai SDK
-- Token Management: Context window optimization
-- Rate Limiting: 15 requests/minute (free tier)
-- Fallback: Graceful degradation on API failure
-
-### 16.5 Development Tools and Environment
-
-**Local Development:**
-- Node.js: v20 LTS
-- npm: v10+ (package manager)
-- Docker Desktop: Container runtime
-- VS Code: IDE (recommended)
-- Postman/Thunder Client: API testing
-
-**Testing Framework:**
-- Jest: Unit and integration testing
-- Apache JMeter: Load and performance testing
-- Custom Scripts: Booking simulation (250 concurrent requests)
-
-**Version Control and Collaboration:**
-- Git: Distributed version control
-- GitHub: Repository hosting
-- Branch Strategy: Feature branches, main/production
-- Commit Convention: Conventional commits
-
-**Environment Management:**
-- .env files: Service-specific configuration
-- Environment Variables: Injected at build time (frontends) or runtime (backends)
-- Secrets Management: Azure Key Vault (recommended for production)
-
-### 16.6 Dependency Update and Maintenance
-
-**Update Frequency:**
-- Security Patches: Immediate (within 24-48 hours)
-- Minor Updates: Monthly review and testing
-- Major Updates: Quarterly evaluation
-- LTS Versions: Preferred for production stability
-
-**Vulnerability Scanning:**
-- npm audit: Weekly scans
-- Dependabot: Automated pull requests for updates
-- Snyk: Optional continuous security monitoring
-
-**License Compliance:**
-- All dependencies use permissive licenses (MIT, Apache 2.0, BSD)
-- No AGPL or restrictive licenses in production code
-- License compatibility verified for commercial use
-
----
-
-## 17. Resource Allocation Matrix
-
-### 17.1 Compute Resource Distribution
-
-**Per-Service Resource Allocation (Minimum Scale):**
-
-| Service | vCPU | Memory | Replicas | CPU % | Memory % | Rationale |
-|---------|------|--------|----------|-------|----------|-----------|
-| api-gateway | 0.5 | 1.0 Gi | 1-3 | 16.7% | 16.7% | Entry point, high concurrency |
-| auth | 0.25 | 0.5 Gi | 1-3 | 8.3% | 8.3% | CPU-light, token validation |
-| user | 0.25 | 0.5 Gi | 1-3 | 8.3% | 8.3% | Profile operations, low frequency |
-| provider | 0.25 | 0.5 Gi | 1-3 | 8.3% | 8.3% | Admin operations, low frequency |
-| search | 0.25 | 0.5 Gi | 1-3 | 8.3% | 8.3% | Database queries, indexed |
-| pricing | 0.25 | 0.5 Gi | 1-3 | 8.3% | 8.3% | Calculation-intensive |
-| payment | 0.25 | 0.5 Gi | 1-3 | 8.3% | 8.3% | External API calls |
-| booking | 0.25 | 0.5 Gi | 1-3 | 8.3% | 8.3% | Queue + 3 PM2 workers |
-| agent | 0.25 | 0.5 Gi | 1-2 | 8.3% | 8.3% | AI API calls, rate limited |
-| web-buyer | 0.25 | 0.5 Gi | 1-3 | 8.3% | 8.3% | Static files, Nginx |
-| web-provider | 0.25 | 0.5 Gi | 1-3 | 8.3% | 8.3% | Static files, Nginx |
-
-**Total Baseline:** 3.0 vCPU, 6.0 GiB memory
-**Total Maximum:** 9.0 vCPU, 18.0 GiB memory (at 3 replicas each)
-
-### 17.2 Database Resource Allocation
-
-**MongoDB Atlas Collections and Size Estimates:**
-
-| Collection | Purpose | Avg Doc Size | Est. Documents (10K users) | Storage | Indexes |
-|------------|---------|--------------|---------------------------|---------|---------|
-| users | User accounts | 1 KB | 10,000 | 10 MB | email, role |
-| providers | Provider profiles | 2 KB | 500 | 1 MB | userId |
-| trains | Train metadata | 2 KB | 5,000 | 10 MB | providerId, name |
-| schedules | Train schedules | 3 KB | 50,000 | 150 MB | trainId, date, route |
-| bookings | Booking records | 5 KB | 10,000 | 50 MB | userId, status, createdAt |
-| sessions | JWT refresh tokens | 0.5 KB | 15,000 | 7.5 MB | token (TTL index) |
-| conversations | AI chat history | 4 KB | 5,000 | 20 MB | userId, timestamp |
-
-**Total Database Size (10K users):** ~250 MB
-**Projected Size (100K users):** ~2.5 GB
-**Projected Size (1M users):** ~25 GB
-
-**Index Strategy:**
-- Compound Indexes: (from, to, date) for search queries
-- TTL Indexes: Sessions expire after 30 days
-- Unique Indexes: Email, booking IDs
-- Text Indexes: Train names for fuzzy search
-
-### 17.3 Message Queue Resource Allocation
-
-**RabbitMQ Queue Architecture:**
-
-| Queue Name | Purpose | Avg Msg Size | Msgs/Day (10K users) | Peak Rate |
-|------------|---------|--------------|----------------------|-----------|
-| booking_queue | Seat reservation | 2 KB | 1,000 | 10 msgs/sec |
-| payment_queue | Payment events | 3 KB | 1,000 | 5 msgs/sec |
-| notification_queue | Email/SMS | 1 KB | 2,000 | 20 msgs/sec |
-| priority_queue | Urgent operations | 2 KB | 100 | 2 msgs/sec |
-
-**Total Daily Messages (10K users):** ~4,100
-**Total Daily Traffic:** ~8 MB
-**Average Queue Depth:** <100 messages
-**Peak Queue Depth:** <1,000 messages (during traffic spikes)
-
-**Consumer Configuration:**
-- Prefetch Count: 10 messages per worker
-- Acknowledgment Mode: Manual ack after processing
-- Retry Strategy: 3 retries with exponential backoff
-- Dead Letter Queue: Failed messages after 3 retries
-
-### 17.4 Network Bandwidth Allocation
-
-**Ingress Traffic (10K Users/Month):**
-```
-API Requests: 500K requests × 5 KB avg = 2.5 GB
-File Uploads: Minimal (profile images only) = 0.1 GB
-Total Ingress: 2.6 GB/month
-```
-
-**Egress Traffic (10K Users/Month):**
-```
-API Responses: 500K responses × 10 KB avg = 5 GB
-Frontend Assets: 10K users × 500 KB × 2 visits = 10 GB
-Images/Static: 5 GB
-MongoDB Atlas: 20 GB data transfer
-CloudAMQP: 0.5 GB
-External APIs: 1 GB
-Total Egress: 41.5 GB/month
-```
-
-**Network Cost (Azure):**
-- First 5 GB: Free
-- 5-10 TB: $0.08/GB
-- Estimated Cost: (41.5 - 5) × $0.08 = $2.92/month
-
-### 17.5 Storage Allocation
-
-**Container Registry Storage:**
-```
-Images per Service: 2 (current + previous)
-Total Images: 11 services × 2 = 22 images
-Average Image Size: 150 MB
-Total Storage: 3.3 GB
-Monthly Cost: $0.55
-```
-
-**Database Storage (10K users):**
-```
-MongoDB Atlas M10: 10 GB included
-Current Usage: 0.25 GB
-Available Headroom: 9.75 GB (3,900% remaining)
-Scaling Trigger: >8 GB (upgrade to M20)
-```
-
-**Log Storage:**
-```
-Log Volume: 2 GB/day = 60 GB/month
-Retention: 90 days (Azure default)
-Free Tier: 5 GB/day (150 GB/month)
-Cost: $0 (within free tier)
-```
-
-### 17.6 Resource Utilization Targets
-
-**Optimal Resource Utilization Goals:**
-
-| Resource Type | Target Utilization | Alert Threshold | Scale-out Trigger |
-|---------------|-------------------|-----------------|-------------------|
-| CPU | 40-60% | 70% | 75% |
-| Memory | 50-70% | 80% | 85% |
-| Database Connections | 30-50% | 70% | 80% |
-| Queue Depth | <100 messages | 500 messages | 1,000 messages |
-| Network Bandwidth | <80% | 85% | 90% |
-| Storage | <70% | 80% | 85% |
-
-**Under-Utilization Alerts:**
-- CPU < 20% for 7 days → Consider downsizing
-- Memory < 30% for 7 days → Consider downsizing
-- Database < 20% capacity → Maintain current tier
+**Storage:**
+- ACR: 3.3 GB (22 images) = $0.55/month
+- Database: 250 MB / 10 GB available (M10)
+- Logs: 60 GB/month (within 150 GB free tier)
 
 ---
 
 ## 18. Performance Benchmarks and KPIs
 
-### 18.1 Response Time Benchmarks
+**API Response Times (p95):** Login 245ms, Search 178ms, Booking 420ms, Payment 850ms, AI Agent 2,450ms ✅ All within targets
 
-**API Endpoint Performance (95th Percentile):**
+**Frontend (Lighthouse):** web-buyer score 94, web-provider score 95. LCP <2.1s, TTI <2.8s, FID <45ms
 
-| Endpoint | Target | Current | Status | Notes |
-|----------|--------|---------|--------|-------|
-| POST /auth/login | <300ms | 245ms | ✅ | JWT generation |
-| GET /search | <200ms | 178ms | ✅ | Indexed MongoDB query |
-| POST /booking | <500ms | 420ms | ✅ | Queue publish operation |
-| POST /booking/:id/initiate-payment | <1000ms | 850ms | ✅ | Stripe API call |
-| POST /agent/chat | <3000ms | 2,450ms | ✅ | Gemini API latency |
-| GET /user-bookings | <400ms | 320ms | ✅ | User-specific query |
-| POST /pricing | <300ms | 265ms | ✅ | Price calculation |
+**System Throughput:**
+| Scale | Concurrent Users | Requests/Sec | Bookings/Hour |
+|-------|------------------|--------------|---------------|
+| 10K | 500 | 250 | 500 |
+| 100K | 5,000 | 2,500 | 5,000 |
+| 1M | 50,000 | 25,000 | 50,000 |
 
-**Frontend Performance Metrics:**
+**Load Test:** 250 concurrent bookings: 98.8% success (247/250), 3.2s avg time, 78 bookings/sec, zero double-booking ✅
 
-| Metric | Target | web-buyer | web-provider | Method |
-|--------|--------|-----------|--------------|--------|
-| First Contentful Paint (FCP) | <1.5s | 1.2s | 1.1s | Lighthouse |
-| Largest Contentful Paint (LCP) | <2.5s | 2.1s | 1.9s | Lighthouse |
-| Time to Interactive (TTI) | <3.5s | 2.8s | 2.6s | Lighthouse |
-| First Input Delay (FID) | <100ms | 45ms | 40ms | Real User Monitoring |
-| Cumulative Layout Shift (CLS) | <0.1 | 0.05 | 0.04 | Lighthouse |
-| Lighthouse Score | >90 | 94 | 95 | Automated audit |
+**Reliability:** 99.94% uptime (exceeds 99.9% SLA), 0.12% error rate, 99.88% API success, MTTR 18min, MTBF 850hrs
 
-### 18.2 Throughput and Concurrency
+**Database (MongoDB M10):** 38ms query time (p95), 98.2% index hit ratio, 35% CPU, 48% memory, 2.5% storage
 
-**System Throughput Capacity:**
+**Message Queue:** 160 msgs/sec consume rate, 65ms pub-to-consume latency, 15 avg queue depth (well under capacity)
 
-| Scale | Concurrent Users | Requests/Second | Bookings/Hour | Database Ops/Sec |
-|-------|------------------|-----------------|---------------|------------------|
-| 1K users | 50 | 25 | 50 | 100 |
-| 10K users | 500 | 250 | 500 | 1,000 |
-| 100K users | 5,000 | 2,500 | 5,000 | 10,000 |
-| 500K users | 25,000 | 12,500 | 25,000 | 50,000 |
-| 1M users | 50,000 | 25,000 | 50,000 | 100,000 |
-
-**Load Test Results (250 Concurrent Bookings):**
-```
-Total Attempts: 250
-Successful: 247 (98.8%)
-Failed: 3 (1.2%)
-Average Time: 3.2 seconds
-Throughput: 78 bookings/second
-No Double-Booking: ✅ Verified
-No Overbooking: ✅ Verified
-```
-
-### 18.3 Availability and Reliability KPIs
-
-**Service Level Indicators (SLIs):**
-
-| Metric | Target | Current | Measurement Window |
-|--------|--------|---------|-------------------|
-| Uptime | 99.9% | 99.94% | 30 days |
-| Error Rate | <0.5% | 0.12% | 7 days |
-| API Success Rate | >99.5% | 99.88% | 24 hours |
-| Booking Success Rate | >99% | 99.2% | 7 days |
-| Payment Success Rate | >98% | 98.7% | 30 days |
-| Mean Time to Recovery (MTTR) | <30 min | 18 min | Per incident |
-| Mean Time Between Failures (MTBF) | >720 hours | 850 hours | 90 days |
-
-**Calculated Availability:**
-```
-Monthly SLA: 99.9% = 43.2 minutes downtime
-Current Performance: 99.94% = 26.3 minutes downtime
-SLA Compliance: ✅ Exceeding target by 16.9 minutes/month
-```
-
-### 18.4 Database Performance Metrics
-
-**MongoDB Atlas Performance:**
-
-| Metric | Target | Current (M10) | Notes |
-|--------|--------|---------------|-------|
-| Query Response Time (p95) | <50ms | 38ms | Indexed queries |
-| Write Latency (p95) | <20ms | 15ms | Single document writes |
-| Connection Count | <500 | 125 | Pooling enabled |
-| CPU Utilization | <60% | 35% | Headroom available |
-| Memory Usage | <70% | 48% | 2 GB total |
-| Storage Usage | <70% | 2.5% | 250 MB / 10 GB |
-| Index Hit Ratio | >95% | 98.2% | Proper index usage |
-
-**Query Performance Analysis:**
-```
-Search Query (from, to, date): 35ms avg (compound index)
-User Booking History: 25ms avg (userId index)
-Provider Dashboard: 45ms avg (aggregation pipeline)
-AI Context Retrieval: 30ms avg (userId + timestamp)
-Seat Availability Check: 20ms avg (scheduleId index)
-```
-
-### 18.5 Message Queue Performance
-
-**RabbitMQ Performance Metrics:**
-
-| Metric | Target | Current | Notes |
-|--------|--------|---------|-------|
-| Message Publish Rate | 1,000 msgs/sec | 150 msgs/sec | Well below capacity |
-| Message Consume Rate | 1,000 msgs/sec | 160 msgs/sec | Keeping up with load |
-| Queue Depth | <100 | 15 avg | Healthy processing |
-| Message Latency | <100ms | 65ms | Pub to consume time |
-| Connection Count | <50 | 12 | One per service |
-| Channel Count | <100 | 24 | Multiple per service |
-
-### 18.6 External API Performance
-
-**Third-Party Service Latency:**
-
-| Service | Operation | Target | Actual (p95) | SLA |
-|---------|-----------|--------|--------------|-----|
-| MongoDB Atlas | Query | <50ms | 38ms | 99.95% |
-| CloudAMQP | Publish | <50ms | 35ms | 99.95% |
-| Stripe | Create Payment Intent | <1000ms | 750ms | 99.99% |
-| Stripe | Webhook Processing | <2000ms | 1,200ms | 99.99% |
-| Google Gemini | AI Response | <5000ms | 2,450ms | 99.9% |
-
-**API Rate Limit Headroom:**
-```
-Gemini API Free Tier: 15 req/min limit
-Current Usage (10K users): ~10 req/hour
-Headroom: 99.4% remaining
-Upgrade Trigger: >80% usage (12 req/min sustained)
-```
-
-### 18.7 Cost Efficiency KPIs
-
-**Cost per Transaction Metrics:**
-
-| Metric | 10K Users | 100K Users | 1M Users |
-|--------|-----------|------------|----------|
-| Cost per Active User | $0.011 | $0.0048 | $0.0045 |
-| Cost per Booking | $1.09 | $0.48 | $0.045 |
-| Cost per API Request | $0.00022 | $0.000097 | $0.000090 |
-| Cost per AI Interaction | $0.0045 | $0.0045 | $0.0045 |
-| Infrastructure ROI | 140% | 320% | 835% |
-
-**Resource Cost Breakdown:**
-
-| Resource | % of Total Cost (10K users) | % of Total Cost (1M users) |
-|----------|----------------------------|----------------------------|
-| MongoDB Atlas | 53.6% | 40.0% |
-| Azure Compute | 22.8% | 17.3% |
-| CloudAMQP | 17.4% | 22.2% |
-| Gemini API | 6.2% | 15.0% |
-| Networking | 0% (free tier) | 5.5% |
+**Cost Efficiency (per user):** 10K users: $0.050 | 100K users: $0.011 | 1M users: $0.009
 
 ---
 
-## 19. Security and Compliance Costs
+## 19. Security and Compliance
 
-### 19.1 Security Infrastructure
+**Implemented Security (Cost: $0):** JWT auth, RBAC, rate limiting (100 req/min), input validation (Joi + express-validator), HTTPS/TLS, CORS, XSS prevention (React), Stripe webhook verification, payment idempotency, npm audit
 
-**Current Security Measures (Included in Base Costs):**
+**Recommended Enhancements:**
+| Phase | Timeline | Cost | Features |
+|-------|----------|------|----------|
+| 1 | Months 1-3 | $3/month | Azure Key Vault, Let's Encrypt SSL |
+| 2 | Months 4-9 | $70/month | Azure Front Door + WAF, custom domain |
+| 3 | Months 10-12 | $85/month | Security Center, penetration test ($5K annual) |
+| Year 2+ | Ongoing | $100-150/month | Advanced threat protection, compliance |
 
-| Security Layer | Implementation | Cost | Status |
-|----------------|----------------|------|--------|
-| Authentication | JWT with refresh tokens | $0 | ✅ Implemented |
-| Authorization | Role-based access control (RBAC) | $0 | ✅ Implemented |
-| API Rate Limiting | express-rate-limit (100 req/min) | $0 | ✅ Implemented |
-| Input Validation | express-validator + Joi | $0 | ✅ Implemented |
-| SQL Injection Prevention | Mongoose ORM (NoSQL) | $0 | ✅ Implemented |
-| XSS Prevention | React auto-escaping | $0 | ✅ Implemented |
-| CORS | Configured per service | $0 | ✅ Implemented |
-| HTTPS/TLS | Azure Container Apps (automatic) | $0 | ✅ Enabled |
-| Webhook Signature Verification | Stripe signature validation | $0 | ✅ Implemented |
-| Idempotency Keys | Payment duplicate prevention | $0 | ✅ Implemented |
+**Compliance Status:**
+- **GDPR:** Encryption (at rest/transit) ✅, Right to access ✅, Deletion/portability (planned), 90-day log retention ✅
+- **PCI DSS:** Stripe handles card data ✅, secure payment forms ✅, webhook security ✅
+- **RBI (India):** Data localization (Mumbai) ✅, Stripe RBI-approved ✅, audit trail ✅
 
-### 19.2 Recommended Security Enhancements
+**Backup & DR:**
+- MongoDB: Continuous backup, 30-day point-in-time recovery, RPO 1hr, RTO 4hrs
+- Cost: $0 (included) | Enhanced multi-region DR: +$60/month (Year 2)
 
-**Production Security Upgrades:**
-
-| Enhancement | Purpose | Monthly Cost | Priority | Timeline |
-|-------------|---------|--------------|----------|----------|
-| Azure Key Vault | Secret management | $0.03/10K ops + $3/active secret | High | Month 3-4 |
-| Azure DDoS Protection (Basic) | DDoS mitigation | $0 (included) | High | ✅ Enabled |
-| Azure DDoS Protection (Standard) | Advanced DDoS | $2,944/month | Medium | Year 2 |
-| Azure Web Application Firewall (WAF) | OWASP protection | $65/month (Front Door) | Medium | Month 6-9 |
-| Azure Security Center (Standard) | Threat detection | $15/server/month | Medium | Month 6-12 |
-| SSL/TLS Certificates | Custom domain HTTPS | $0 (Let's Encrypt) | High | Month 3 |
-| Penetration Testing | Annual security audit | $5,000/year | Medium | Year 1 |
-| Vulnerability Scanning | Continuous monitoring | $0 (npm audit) | High | ✅ Enabled |
-
-**Phased Security Investment:**
-
-```
-Phase 1 (Months 1-3): $3/month
-- Azure Key Vault for secrets
-- Let's Encrypt SSL
-- npm audit weekly
-
-Phase 2 (Months 4-9): $70/month
-- Azure Front Door with WAF
-- Custom domain setup
-- Enhanced monitoring
-
-Phase 3 (Months 10-12): $85/month
-- Azure Security Center Standard
-- Third-party vulnerability scanning
-- Annual penetration test
-
-Year 2+: $100-150/month
-- Ongoing security maintenance
-- Compliance certifications
-- Advanced threat protection
-```
-
-### 19.3 Compliance and Data Protection
-
-**GDPR Compliance Measures:**
-
-| Requirement | Implementation | Cost | Status |
-|-------------|----------------|------|--------|
-| Data Encryption at Rest | MongoDB Atlas encryption | $0 (included) | ✅ Enabled |
-| Data Encryption in Transit | TLS 1.2+ | $0 (included) | ✅ Enabled |
-| Right to Access | User profile API | $0 | ✅ Implemented |
-| Right to Deletion | Account deletion endpoint | $0 | ⏳ Planned |
-| Data Portability | Export user data JSON | $0 | ⏳ Planned |
-| Consent Management | Cookie banner + privacy policy | $0 | ⏳ Planned |
-| Data Breach Notification | Incident response plan | $0 | 📝 Documentation |
-| Data Retention Policy | 90-day log retention | $0 | ✅ Configured |
-
-**PCI DSS Compliance (Payment Data):**
-
-| Requirement | Implementation | Cost | Status |
-|-------------|----------------|------|--------|
-| No Card Data Storage | Stripe handles card data | $0 | ✅ Compliant |
-| Secure Payment Forms | Stripe Elements integration | $0 | ✅ Implemented |
-| Webhook Security | Signature verification | $0 | ✅ Implemented |
-| Access Logging | Application Insights | $0 | ✅ Enabled |
-| Vulnerability Management | npm audit + Dependabot | $0 | ✅ Enabled |
-
-**RBI Guidelines Compliance (India):**
-- Data Localization: MongoDB Atlas Mumbai region ✅
-- Payment Gateway Registration: Stripe is RBI-approved ✅
-- Two-Factor Authentication: Planned for Year 2
-- Transaction Limits: Configurable per RBI norms
-- Audit Trail: Complete transaction logs retained
-
-### 19.4 Backup and Disaster Recovery Costs
-
-**Current Backup Strategy:**
-
-| Data Type | Backup Frequency | Retention | Cost | Recovery Time |
-|-----------|------------------|-----------|------|---------------|
-| MongoDB Atlas | Continuous | Point-in-time (up to 30 days) | $0 (included in M10+) | <1 hour |
-| Container Images | Per build | Last 2 versions | $0.55/month (ACR) | <5 minutes |
-| Application Logs | Real-time | 90 days | $0 (free tier) | Immediate |
-| Configuration | Git-based | Infinite | $0 | Immediate |
-
-**Disaster Recovery Plan:**
-
-```
-RPO (Recovery Point Objective): 1 hour
-RTO (Recovery Time Objective): 4 hours
-Backup Testing Frequency: Quarterly
-Disaster Recovery Drill: Semi-annually
-
-Cost: $0 (current setup)
-Enhanced DR (Multi-region): +$60/month (Year 2)
-```
-
-### 19.5 Security Incident Response
-
-**Incident Response Budget:**
-
-| Scenario | Estimated Cost | Frequency | Annual Reserve |
-|----------|----------------|-----------|----------------|
-| Minor Incident (DDoS, bot attack) | $0-500 | 2-3/year | $1,500 |
-| Major Incident (data breach) | $5,000-20,000 | <1/5 years | $4,000 |
-| Forensic Analysis | $2,000-10,000 | As needed | $2,000 |
-| Legal Consultation | $200/hour | As needed | $1,000 |
-| Customer Notification | $500-2,000 | As needed | $1,000 |
-
-**Total Annual Security Reserve:** $9,500
-**Monthly Amortization:** $792
-
-**Insurance Consideration:**
-- Cyber Insurance: $1,500-3,000/year (recommended at 100K+ users)
-- Coverage: $1M liability, $500K breach response
-- Recommended Trigger: Month 12 or 100K users
+**Security Reserve:** $9,500/year ($792/month) for incident response, forensics, legal. Cyber insurance recommended at 100K+ users ($1,500-3,000/year)
 
 ---
 
-## 20. Change Management and Version Control
+## 20. Deployment and Change Management
 
-### 20.1 Deployment Strategy
+**Current:** Manual deployment via Azure CLI, semantic versioning (v15, v16, v2-idempotent), <5min rollback, zero-downtime with rolling updates
 
-**Current Deployment Model:**
+**CI/CD Roadmap:**
+| Phase | Timeline | Approach | Cost |
+|-------|----------|----------|------|
+| 1 (Current) | - | Local build → ACR → Azure CLI | $0 |
+| 2 | Month 3-4 | GitHub Actions, automated tests | $0 (free tier) |
+| 3 | Month 6-9 | Full automation + staging | $40/month |
+| 4 | Year 2 | Canary deployments, advanced testing | $80/month |
 
-| Aspect | Approach | Rationale |
-|--------|----------|-----------|
-| Build Process | Local Docker builds | Development phase |
-| Registry | Azure Container Registry | Centralized image storage |
-| Deployment Method | Azure CLI manual commands | Fine-grained control |
-| Versioning | Semantic versioning (v1, v2, v15, v16) | Clear version tracking |
-| Rollback Strategy | Previous image tag | <5 minute rollback |
-| Health Checks | HTTP probes (30s interval) | Automatic failure detection |
-| Zero-Downtime | Min 1 replica + rolling update | ✅ Achieved |
+**Release Cadence:** Hotfix (as-needed), Patch (weekly), Minor (bi-weekly), Major (quarterly)
 
-**Version History Tracking:**
+**Environments:**
+- Local/Dev: Docker Compose, $0
+- Staging (Month 6): 50% prod capacity, $40/month
+- Production: See cost tables, $292-8,606/month
 
-| Version | Date | Description | Rollback Available |
-|---------|------|-------------|--------------------|
-| v1 | Week 1-8 | Initial deployment, base services | ⚠️ Deprecated |
-| v12 | Oct 2025 | Stripe modal scroll fix | ✅ Yes |
-| v13-v14 | Oct 2025 | Login page scroll fixes (buyer) | ✅ Yes |
-| v15-with-env-vars | Nov 2025 | Environment variable fixes (both frontends) | ✅ Yes (current) |
-| v16-dashboard-scroll-fix | Nov 2025 | Provider dashboard scroll fix | ✅ Yes (current) |
-| v2-idempotent | Nov 2025 | Booking idempotency implementation | ✅ Yes (current) |
+**Configuration:** Backend = runtime env vars, Frontend = build-time args, Secrets = Azure Key Vault (migrate Month 3)
 
-### 20.2 CI/CD Pipeline Roadmap
+**Deployment Alerts:** Error rate >2% or 3 failed health checks → auto-rollback
 
-**Phase 1: Manual Deployment (Current)**
-```
-Developer → Local Build → Docker Push → Azure CLI Deploy
-Deployment Time: 10-15 minutes per service
-Risk: Human error, inconsistency
-```
+**Technical Debt (High Priority):**
+1. Azure Key Vault migration (Month 3, 2 days)
+2. User account deletion/GDPR (Month 3, 2 days)
+3. Comprehensive error handling (Month 4, 1 week)
+4. Redis caching layer (Month 6, 3 days)
+5. Integration test suite (Month 5, 2 weeks)
 
-**Phase 2: Semi-Automated (Month 3-4)**
-```
-Developer → Git Push → Manual Trigger → GitHub Actions → Build → Test → Deploy
-Deployment Time: 8-10 minutes
-Improvements: Automated testing, consistent builds
-Cost: $0 (free tier: 2,000 build minutes/month)
-```
-
-**Phase 3: Fully Automated (Month 6-9)**
-```
-Developer → Git Push (main) → Auto Trigger → Build → Test → Stage → Approve → Prod
-Deployment Time: 10-12 minutes (including approval)
-Improvements: Staging environment, smoke tests, automated rollback
-Cost: $40/month (Azure DevOps pipeline or GitHub Actions Pro)
-```
-
-**Phase 4: Advanced CI/CD (Year 2)**
-```
-Developer → Feature Branch → Auto Build/Test → PR Review → Merge → Stage → Prod
-Deployment Time: 15 minutes (comprehensive testing)
-Features: Integration tests, load tests, security scans, canary deployments
-Cost: $80/month
-```
-
-### 20.3 Release Management
-
-**Release Cadence:**
-
-| Release Type | Frequency | Approval Required | Downtime | Examples |
-|--------------|-----------|-------------------|----------|----------|
-| Hotfix | As needed | Engineering lead | None | Security patches, critical bugs |
-| Patch | Weekly | Engineering lead | None | Minor bug fixes, improvements |
-| Minor | Bi-weekly | Product owner | None | New features, enhancements |
-| Major | Quarterly | Stakeholder review | <5 minutes | Architecture changes, DB migrations |
-
-**Release Checklist:**
-```
-□ Code review completed (2+ reviewers)
-□ Unit tests passing (>80% coverage)
-□ Integration tests passing
-□ Load tests passing (if applicable)
-□ Security scan passed (npm audit)
-□ Documentation updated
-□ Environment variables verified
-□ Database migrations tested
-□ Rollback plan documented
-□ Monitoring alerts configured
-□ Stakeholder notification sent
-□ Deployment window scheduled
-```
-
-### 20.4 Environment Management
-
-**Environment Strategy:**
-
-| Environment | Purpose | Data | Infrastructure Cost | Update Frequency |
-|-------------|---------|------|-------------------|------------------|
-| Local | Individual development | Mock/sample data | $0 | Continuous |
-| Development (Docker Compose) | Integration testing | Shared test data | $0 | Daily |
-| Staging (Azure) | Pre-production validation | Production-like data (anonymized) | $40/month | Weekly |
-| Production (Azure) | Live system | Real user data | $72-4,500/month | Bi-weekly |
-
-**Staging Environment (Recommended for Month 6):**
-```
-Configuration: 50% of production capacity
-Services: All 11 microservices at 0.25 vCPU, 0.5 GiB, 1 replica
-Database: MongoDB Atlas M0 (Free shared tier)
-Message Queue: CloudAMQP Lemur (Free tier)
-Cost: ~$40/month (Azure compute only)
-Purpose: Final validation before production deployment
-```
-
-### 20.5 Configuration Management
-
-**Environment Variable Strategy:**
-
-| Service Type | Build-Time Vars | Runtime Vars | Storage |
-|--------------|-----------------|--------------|---------|
-| Backend Services | None | All config | Azure env vars |
-| Frontend (React) | API URL, Stripe PK | None (baked in) | Build args |
-| Secrets | Never | Backend only | Azure Key Vault (recommended) |
-
-**Current Configuration Approach:**
-- Backend: Environment variables injected at container startup
-- Frontend: Build arguments passed during Docker build
-- Secrets: Currently in .env files (⚠️ migrate to Key Vault)
-
-**Configuration Versioning:**
-- All .env templates stored in Git (no secrets)
-- Production secrets stored in Azure Portal (Container App environment variables)
-- Terraform/IaC: Planned for Year 2 (infrastructure as code)
-
-### 20.6 Monitoring and Alerting for Changes
-
-**Deployment Monitoring:**
-
-| Metric | Alert Threshold | Action | Notification |
-|--------|----------------|--------|--------------|
-| Error Rate Spike | >2% (post-deployment) | Auto-rollback trigger | Email + Slack |
-| Response Time Degradation | >30% increase | Investigation alert | Email |
-| Failed Health Checks | 3 consecutive failures | Auto-rollback | SMS + Email |
-| Database Connection Errors | >10% failure rate | Immediate escalation | Phone + Email |
-| Queue Depth Explosion | >5,000 messages | Scale-out + investigation | Slack |
-
-**Rollback Procedure:**
-```bash
-# Automated rollback (future GitHub Actions)
-az containerapp update \
-  --name <service-name> \
-  --resource-group mern-micro-rg \
-  --image cs455mernmicro.azurecr.io/<service>:<previous-version>
-
-# Current: Manual rollback (<5 minutes)
-# Testing: Smoke tests run automatically post-rollback
-# Notification: Stakeholders notified of rollback event
-```
-
-### 20.7 Technical Debt Management
-
-**Current Technical Debt Inventory:**
-
-| Item | Priority | Estimated Effort | Target Resolution | Impact |
-|------|----------|------------------|-------------------|--------|
-| Migrate secrets to Azure Key Vault | High | 2 days | Month 3 | Security |
-| Implement comprehensive error handling | High | 1 week | Month 4 | Reliability |
-| Add integration tests | Medium | 2 weeks | Month 5 | Quality |
-| Redis caching layer | Medium | 3 days | Month 6 | Performance |
-| Implement user account deletion (GDPR) | High | 2 days | Month 3 | Compliance |
-| Database connection pooling optimization | Low | 1 day | Month 8 | Performance |
-| Frontend code splitting optimization | Low | 2 days | Month 7 | Performance |
-| Kubernetes migration evaluation | Low | 2 weeks | Year 2 | Scalability |
-
-**Quarterly Technical Debt Review:**
-- Scheduled: First week of each quarter
-- Participants: Engineering team + product owner
-- Budget Allocation: 20% of engineering time
-- Success Metric: Reduce critical debt items by 50% per quarter
+**Quarterly Review:** 20% engineering time allocated to reduce technical debt 50% per quarter
 
 ---

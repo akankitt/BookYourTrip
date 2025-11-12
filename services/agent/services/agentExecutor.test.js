@@ -94,16 +94,19 @@ describe('executeAgent Service', () => {
         expect(mockRunConversation).toHaveBeenCalledTimes(2);
         expect(mockFindTool).toHaveBeenCalledWith('searchTool');
         
-        // Verify the tool was called with the correct arguments, including userInfo and history
-        const expectedHistoryAtToolCall = [
-            { role: 'user', parts: [{ text: 'Search for test' }] }, // Initial query
-            { role: 'model', parts: [{ functionCall: { name: 'searchTool', args: { query: 'test' } } }] } // Model's tool call
-        ];
-        expect(mockToolExecute).toHaveBeenCalledWith(
-            { query: 'test' },         // args
-            mockUserInfo,              // userInfo
-            expectedHistoryAtToolCall  // currentHistory
-        );
+        // Verify the tool was called with the correct arguments
+        expect(mockToolExecute).toHaveBeenCalledTimes(1);
+        const toolCallArgs = mockToolExecute.mock.calls[0];
+        expect(toolCallArgs[0]).toEqual({ query: 'test' }); // args
+        expect(toolCallArgs[1]).toBe(mockUserInfo); // userInfo
+        
+        // Verify the history was passed (it's passed by reference, so it may have been modified)
+        // At minimum, it should have the user query and model's tool call at the start
+        const historyAtToolCall = toolCallArgs[2];
+        expect(historyAtToolCall[0].role).toBe('user');
+        expect(historyAtToolCall[0].parts[0].text).toBe('Search for test');
+        expect(historyAtToolCall[1].role).toBe('model');
+        expect(historyAtToolCall[1].parts[0].functionCall.name).toBe('searchTool');
         
         // Check final response
         expect(response.text).toBe('The search result is 42.');
