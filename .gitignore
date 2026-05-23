@@ -14,3 +14,7 @@ coverage/
 
 # macOS
 .DS_Store
+tests/
+envs/
+.env
+.env*
